@@ -1,207 +1,88 @@
 module zrenderer.server.routes.itemicon;
 
-import std.file : exists, read;
-import std.path : buildPath;
-import std.conv : to;
-import std.exception : ifThrown;
-import std.typecons : Nullable;
-import vibe.core.log : logError, logInfo;
+import vibe.core.log : logError;
 import vibe.http.server : HTTPServerRequest, HTTPServerResponse;
 import vibe.http.status;
 import zrenderer.server.globals : defaultConfig;
 import zrenderer.server.routes : setErrorResponse;
-import iteminfo : ItemInfo, loadAllItemInfos, findItemById;
-import imageformats.bmp : loadBmpFile, rawImageToPngBytes;
-import draw : RawImage;
 
-/// Cache de ItemInfos carregados
-__gshared ItemInfo[] cachedItemInfos;
-__gshared bool itemInfosLoaded = false;
-
-/// Carrega os ItemInfos se ainda não foram carregados
-void ensureItemInfosLoaded()
-{
-    if (!itemInfosLoaded)
-    {
-        import std.path : dirName, absolutePath;
-        
-        // Tenta encontrar o diretório System
-        string[] possiblePaths = [
-            "System",
-            buildPath("..", "System"),
-            buildPath("..", "..", "System"),
-            buildPath(dirName(dirName(dirName(__FILE__))), "..", "System"),
-        ];
-        
-        string systemPath;
-        bool found = false;
-        
-        foreach (path; possiblePaths)
-        {
-            if (exists(path))
-            {
-                systemPath = dirName(absolutePath(path));
-                found = true;
-                break;
-            }
-        }
-        
-        if (found)
-        {
-            cachedItemInfos = loadAllItemInfos(systemPath);
-            itemInfosLoaded = true;
-            logInfo("Loaded %d items from Iteminfo files in %s", cachedItemInfos.length, systemPath);
-        }
-        else
-        {
-            import std.array : join;
-            logError("Could not find System directory for Iteminfo files. Tried: %s", possiblePaths.join(", "));
-        }
-    }
-}
-
-/// Encontra o caminho do arquivo de textura de item
-Nullable!string findItemTexturePath(string resourceName, string textureType = "item")
-{
-    import std.algorithm : canFind;
-    
-    // Lista de possíveis caminhos
-    string[] possiblePaths = [
-        buildPath("resources", "data", "texture", "유저인터페이스", textureType, resourceName ~ ".bmp"),
-        buildPath("data", "texture", "유저인터페이스", textureType, resourceName ~ ".bmp"),
-        buildPath(defaultConfig.resourcepath, "data", "texture", "유저인터페이스", textureType, resourceName ~ ".bmp"),
-    ];
-    
-    import resource.vfs : resourceExists;
-
-    foreach (path; possiblePaths)
-    {
-        if (resourceExists(path))
-        {
-            return Nullable!string(path);
-        }
-    }
-    
-    return Nullable!string.init;
-}
+/// Nome do recurso por ID do item, carregado ao iniciar o servidor
+__gshared string[uint] itemResourceNames;
 
 /// Serve o ícone de um item por ID
 void handleItemIcon(HTTPServerRequest req, HTTPServerResponse res) @trusted
 {
-    ensureItemInfosLoaded();
-    
-    // Obtém o ID do item
-    string itemIdStr;
-    try
-    {
-        itemIdStr = req.params.get("id", string.init);
-        if (itemIdStr.length == 0)
-        {
-            setErrorResponse(res, HTTPStatus.badRequest, "Item ID is required");
-            return;
-        }
-    }
-    catch (Exception err)
-    {
-        setErrorResponse(res, HTTPStatus.badRequest, "Invalid item ID");
-        return;
-    }
-    
-    uint itemId = itemIdStr.to!uint.ifThrown(0);
-    if (itemId == 0)
-    {
-        setErrorResponse(res, HTTPStatus.badRequest, "Invalid item ID");
-        return;
-    }
-    
-    // Encontra o item
-    auto item = findItemById(cachedItemInfos, itemId);
-    if (item.isNull)
-    {
-        setErrorResponse(res, HTTPStatus.notFound, "Item not found");
-        return;
-    }
-    
-    // Tenta encontrar o arquivo de textura
-    string resourceName = item.get.identifiedResourceName.length > 0 
-        ? item.get.identifiedResourceName 
-        : item.get.unidentifiedResourceName;
-    
-    if (resourceName.length == 0)
-    {
-        setErrorResponse(res, HTTPStatus.notFound, "Item resource name not found");
-        return;
-    }
-    
-    auto texturePath = findItemTexturePath(resourceName, "item");
-    if (texturePath.isNull)
-    {
-        setErrorResponse(res, HTTPStatus.notFound, "Item texture file not found");
-        return;
-    }
-    
-    // Carrega e processa a imagem
-    try
-    {
-        RawImage image = loadBmpFile(texturePath.get);
-        
-        // Converte para PNG e serve
-        ubyte[] pngData = rawImageToPngBytes(image);
-        
-        res.contentType("image/png");
-        res.writeBody(pngData);
-    }
-    catch (Exception err)
-    {
-        logError("Error loading item icon: %s", err.msg);
-        setErrorResponse(res, HTTPStatus.internalServerError, "Error loading item icon");
-        return;
-    }
+    serveItemTexture(req, res, "item");
+}
+
+/// Serve a imagem de coleção de um item por ID
+void handleItemCollection(HTTPServerRequest req, HTTPServerResponse res) @trusted
+{
+    serveItemTexture(req, res, "collection");
 }
 
 /// Serve uma imagem de coleção por nome
 void handleCollectionIcon(HTTPServerRequest req, HTTPServerResponse res) @trusted
 {
-    // Obtém o nome da coleção
-    string collectionName;
-    try
-    {
-        collectionName = req.params.get("name", string.init);
-        if (collectionName.length == 0)
-        {
-            setErrorResponse(res, HTTPStatus.badRequest, "Collection name is required");
-            return;
-        }
-    }
-    catch (Exception err)
+    import std.algorithm.searching : canFind;
+
+    const name = req.params.get("name", string.init);
+    if (name.length == 0 || name.canFind('/', '\\') || name.canFind(".."))
     {
         setErrorResponse(res, HTTPStatus.badRequest, "Invalid collection name");
         return;
     }
-    
-    // Encontra o arquivo de textura da coleção
-    auto texturePath = findItemTexturePath(collectionName, "collection");
-    if (texturePath.isNull)
+
+    serveTexture(res, name, "collection");
+}
+
+private void serveItemTexture(HTTPServerRequest req, HTTPServerResponse res, string textureType)
+{
+    import std.conv : to;
+    import std.exception : ifThrown;
+
+    const itemId = req.params.get("id", string.init).to!uint.ifThrown(0u);
+    if (itemId == 0)
     {
-        setErrorResponse(res, HTTPStatus.notFound, "Collection texture file not found");
+        setErrorResponse(res, HTTPStatus.badRequest, "Invalid item ID");
         return;
     }
-    
-    // Carrega e processa a imagem
+
+    const resourceName = itemId in itemResourceNames;
+    if (resourceName is null)
+    {
+        setErrorResponse(res, HTTPStatus.notFound, "Item not found");
+        return;
+    }
+
+    serveTexture(res, *resourceName, textureType);
+}
+
+private void serveTexture(HTTPServerResponse res, string resourceName, string textureType)
+{
+    import imageformats.bmp : loadBmpFile, rawImageToPngBytes;
+    import resource : buildFilepath;
+    import resource.vfs : resourceExists;
+
+    const path = buildFilepath(defaultConfig.resourcepath, "texture/유저인터페이스/" ~ textureType, resourceName ~ ".bmp");
+    if (!resourceExists(path))
+    {
+        setErrorResponse(res, HTTPStatus.notFound, "Texture file not found");
+        return;
+    }
+
+    ubyte[] png;
     try
     {
-        RawImage image = loadBmpFile(texturePath.get);
-        
-        // Converte para PNG e serve
-        ubyte[] pngData = rawImageToPngBytes(image);
-        
-        res.contentType("image/png");
-        res.writeBody(pngData);
+        png = rawImageToPngBytes(loadBmpFile(path));
     }
     catch (Exception err)
     {
-        logError("Error loading collection icon: %s", err.msg);
-        setErrorResponse(res, HTTPStatus.internalServerError, "Error loading collection icon");
+        logError("Error loading texture %s: %s", path, err.msg);
+        setErrorResponse(res, HTTPStatus.internalServerError, "Error loading texture");
         return;
     }
+
+    res.contentType("image/png");
+    res.writeBody(png);
 }

@@ -1,164 +1,195 @@
 module iteminfo;
 
-import std.file : exists, read;
-import std.string : split, strip;
-import std.regex : regex, matchFirst, match;
-import std.conv : to;
-import std.typecons : Nullable;
-import std.utf : toUTF8;
-import zencoding.windows949 : fromWindows949;
+import logging : LogLevel, LogDg;
 
-/// Estrutura para armazenar informações de um item
-struct ItemInfo
+/**
+  Loads the resource names (used by icons and collections) of all items by running the Iteminfo of the client
+  the same way the client does. So files loaded with require or dofile, their priority and compiled files work too.
+  Returns: Resource name by item id. Empty if systemPath does not contain an Iteminfo.
+ */
+string[uint] loadItemResourceNames(string systemPath, LogDg log)
 {
-    uint id;
-    string identifiedResourceName;
-    string identifiedDisplayName;
-    string unidentifiedResourceName;
-    string unidentifiedDisplayName;
-}
+    import luad.error : LuaErrorException;
+    import luad.state : LuaState;
+    import resource.casepath : findPathCaseInsensitive;
+    import resource.str : decodeName;
+    import std.array : replace;
+    import std.file : read;
+    import std.path : absolutePath, baseName, buildNormalizedPath, dirName;
+    import std.string : endsWith;
 
-/// Parseia um arquivo Lua Iteminfo e retorna um array de ItemInfo
-ItemInfo[] parseItemInfoFile(string filepath)
-{
-    if (!exists(filepath))
+    string[uint] names;
+    const system = buildNormalizedPath(absolutePath(systemPath));
+
+    string mainFile;
+    foreach (candidate; ["Iteminfo.lua", "Iteminfo.lub", "itemInfo_true.lub", "itemInfo_true.lua", "iteminfo_new.lub"])
     {
-        return [];
-    }
-    
-    // Nomes de recursos usam Windows-949, como no cliente
-    string content = fromWindows949(cast(ubyte[]) read(filepath)).toUTF8;
-    ItemInfo[] items;
-    
-    // Regex para encontrar entradas de itens: [ID] = { ... }
-    // Procura por padrões como [123] = { ... }
-    auto itemIdPattern = regex(r"\[(\d+)\]\s*=\s*\{", "g");
-    auto identifiedResourcePattern = regex(`identifiedResourceName\s*=\s*"([^"]+)"`);
-    auto identifiedDisplayPattern = regex(`identifiedDisplayName\s*=\s*"([^"]+)"`);
-    auto unidentifiedResourcePattern = regex(`unidentifiedResourceName\s*=\s*"([^"]+)"`);
-    auto unidentifiedDisplayPattern = regex(`unidentifiedDisplayName\s*=\s*"([^"]+)"`);
-    
-    size_t lastPos = 0;
-    
-    // Encontra todos os IDs de itens
-    foreach (m; match(content, itemIdPattern))
-    {
-        if (m.captures.length >= 2)
+        mainFile = findPathCaseInsensitive(system, candidate);
+        if (mainFile.length > 0)
         {
-            ItemInfo item;
-            item.id = m.captures[1].to!uint;
-            
-            // Encontra o bloco do item (até o próximo [ ou fim do arquivo)
-            size_t blockStart = m.pre.length + m.hit.length;
-            size_t blockEnd = content.length;
-            
-            // Procura pelo próximo [ID] = {
-            auto nextMatch = matchFirst(content[blockStart .. $], itemIdPattern);
-            if (!nextMatch.empty)
-            {
-                blockEnd = blockStart + nextMatch.pre.length;
-            }
-            
-            string itemBlock = content[blockStart .. blockEnd];
-            
-            // Extrai identified resource name
-            auto identifiedResourceMatch = matchFirst(itemBlock, identifiedResourcePattern);
-            if (!identifiedResourceMatch.empty)
-            {
-                item.identifiedResourceName = identifiedResourceMatch.captures[1];
-            }
-            
-            // Extrai identified display name
-            auto identifiedDisplayMatch = matchFirst(itemBlock, identifiedDisplayPattern);
-            if (!identifiedDisplayMatch.empty)
-            {
-                item.identifiedDisplayName = identifiedDisplayMatch.captures[1];
-            }
-            
-            // Extrai unidentified resource name
-            auto unidentifiedResourceMatch = matchFirst(itemBlock, unidentifiedResourcePattern);
-            if (!unidentifiedResourceMatch.empty)
-            {
-                item.unidentifiedResourceName = unidentifiedResourceMatch.captures[1];
-            }
-            
-            // Extrai unidentified display name
-            auto unidentifiedDisplayMatch = matchFirst(itemBlock, unidentifiedDisplayPattern);
-            if (!unidentifiedDisplayMatch.empty)
-            {
-                item.unidentifiedDisplayName = unidentifiedDisplayMatch.captures[1];
-            }
-            
-            // Só adiciona se tiver pelo menos um resource name
-            if (item.identifiedResourceName.length > 0 || item.unidentifiedResourceName.length > 0)
-            {
-                items ~= item;
-            }
+            break;
         }
     }
-    
-    return items;
+
+    if (mainFile.length == 0)
+    {
+        log(LogLevel.warning, "No Iteminfo found in \"" ~ system ~ "\". Item icons and collections by id are not available.");
+        return names;
+    }
+
+    auto L = new LuaState;
+    L.openLibs();
+
+    // name is a module ("System.Folder.File") or a path ("System/Folder/File.lub") relative to the client
+    L["__zr_Read"] = delegate string(string name, bool isModule) {
+        const path = (isModule ? name.replace(".", "/") : name).replace("\\", "/");
+        foreach (extension; isModule ? [".lua", ".lub"] : [""])
+        {
+            // The folder itself doesn't have to be called System
+            foreach (base; [dirName(system), system])
+            {
+                string relative = path ~ extension;
+                if (base == system)
+                {
+                    import std.algorithm.searching : startsWith;
+                    import std.uni : toLower;
+
+                    if (!relative.toLower.startsWith("system/"))
+                    {
+                        continue;
+                    }
+                    relative = relative["system/".length .. $];
+                }
+
+                const file = findPathCaseInsensitive(base, relative);
+                if (file.length > 0)
+                {
+                    return cast(string) read(file);
+                }
+            }
+        }
+        log(LogLevel.warning, "Iteminfo references a missing file: " ~ name);
+        return "";
+    };
+
+    L["__zr_AddItem"] = delegate void(uint id, string unidentified, string identified) {
+        const name = identified.length > 0 ? identified : unidentified;
+        if (name.length > 0)
+        {
+            names[id] = isUtf8Korean(name) ? name : decodeName(cast(const(ubyte)[]) name);
+        }
+    };
+
+    try
+    {
+        L.doString(ClientFunctions);
+        L["__zr_Main"] = cast(string) read(mainFile);
+        L.doString(`assert(loadstring(__zr_Main, "=Iteminfo"))() local ok, msg = main() if ok == false then error(msg) end`);
+    }
+    catch (LuaErrorException err)
+    {
+        log(LogLevel.error, "While loading " ~ mainFile ~ ": " ~ err.msg);
+    }
+
+    return names;
 }
 
-/// Carrega todos os arquivos Iteminfo de um diretório
-ItemInfo[] loadAllItemInfos(string systemPath)
+// Some clients (e.g. twRO) ship the names as UTF-8 instead of Windows-949
+private bool isUtf8Korean(string name)
 {
+    import std.algorithm.searching : any;
+    import std.utf : byDchar, UTFException, validate;
+
+    try
+    {
+        validate(name);
+    }
+    catch (UTFException)
+    {
+        return false;
+    }
+    return name.byDchar.any!(c => c >= '가' && c <= '힣');
+}
+
+private enum ClientFunctions = q"LUA
+local loaded = {}
+
+local function run(name, isModule)
+    local code = __zr_Read(name, isModule)
+    if code ~= "" then
+        return assert(loadstring(code, "=" .. name))()
+    end
+end
+
+function require(name)
+    if not loaded[name] then
+        loaded[name] = true
+        run(name, true)
+    end
+end
+
+function dofile(name)
+    return run(name, false)
+end
+
+function AddItem(id, _, unidentifiedResource, _, identifiedResource)
+    __zr_AddItem(id, unidentifiedResource or "", identifiedResource or "")
+    return true, "good"
+end
+
+-- Descriptions, effects, costume flags etc. are not needed
+setmetatable(_G, { __index = function(_, name)
+    if type(name) == "string" and name:match("^Add") then
+        return function() return true, "good" end
+    end
+end })
+LUA";
+
+unittest
+{
+    import std.conv : to;
+    import std.file : mkdirRecurse, rmdirRecurse, tempDir, write;
     import std.path : buildPath;
-    import std.file : dirEntries, DirEntry, SpanMode;
-    import std.algorithm : filter, map;
-    
-    ItemInfo[] allItems;
-    
-    // Lista de arquivos Iteminfo conhecidos
-    string[] itemInfoFiles = [
-        "System/Iteminfo.lua",
-        "System/Kafraverse/Geral.lua",
-        "System/Kafraverse/Costumes.lua",
-        "System/Kafraverse/Custom.lua",
-        "System/Kafraverse/Rune-System.lua",
-        "System/Kafraverse/Mascotes.lua",
-        "System/Kafraverse/Chroma.lua",
-        "System/Oficiais/bRO_Iteminfo.lua",
-        "System/Oficiais/iRO_Iteminfo.lua",
-        "System/Oficiais/twRO_Iteminfo.lua",
-        "System/Oficiais/kRO_Iteminfo.lua"
-    ];
-    
-    foreach (file; itemInfoFiles)
-    {
-        string fullPath = buildPath(systemPath, file);
-        if (exists(fullPath))
-        {
-            auto items = parseItemInfoFile(fullPath);
-            allItems ~= items;
-        }
-    }
-    
-    return allItems;
-}
+    import std.process : thisProcessID;
 
-/// Encontra um item por ID
-Nullable!ItemInfo findItemById(ItemInfo[] items, uint id)
-{
-    foreach (item; items)
-    {
-        if (item.id == id)
-        {
-            return Nullable!ItemInfo(item);
-        }
-    }
-    return Nullable!ItemInfo.init;
-}
+    const base = buildPath(tempDir(), "zrenderer_iteminfo_" ~ thisProcessID.to!string);
+    mkdirRecurse(buildPath(base, "System", "Custom"));
+    scope (exit) rmdirRecurse(base);
 
-/// Encontra um item por resource name
-Nullable!ItemInfo findItemByResourceName(ItemInfo[] items, string resourceName)
-{
-    foreach (item; items)
+    uint warnings = 0;
+    void log(LogLevel level, string)
     {
-        if (item.identifiedResourceName == resourceName || item.unidentifiedResourceName == resourceName)
+        if (level >= LogLevel.warning)
         {
-            return Nullable!ItemInfo(item);
+            ++warnings;
         }
     }
-    return Nullable!ItemInfo.init;
+
+    const system = buildPath(base, "System");
+    assert(loadItemResourceNames(system, &log).length == 0);
+    assert(warnings == 1);
+
+    write(buildPath(system, "iteminfo.lua"), `
+        function main()
+            local seen = {}
+            for _, file in pairs({ "System.Custom.First", "System.Custom.Missing", "System.Custom.second" }) do
+                require(file)
+                for id, item in pairs(tbl) do
+                    if not seen[id] then
+                        seen[id] = true
+                        AddItem(id, "", item.u, "", item.i, 0, 0)
+                        AddItemIdentifiedDesc(id, "text")
+                    end
+                end
+            end
+            return true, "good"
+        end`);
+    write(buildPath(system, "Custom", "First.lua"), `tbl = { [1] = { u = "u1", i = "first" }, [2] = { u = "u2", i = "" } }`);
+    // Windows-949 encoded name
+    write(buildPath(system, "Custom", "Second.lua"), cast(const(ubyte)[]) "tbl = { [1] = { u = '', i = 'second' }, [3] = { u = '', i = '" ~
+            cast(const(ubyte)[]) [0xBB, 0xA1, 0xB0, 0xA3] ~ cast(const(ubyte)[]) "' }, [4] = { u = '', i = '빨간' } }");
+
+    auto names = loadItemResourceNames(system, &log);
+    assert(names == [1u: "first", 2u: "u2", 3u: "빨간", 4u: "빨간"]);
+    assert(warnings == 2);
 }

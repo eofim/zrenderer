@@ -208,6 +208,9 @@ struct Config
         @Desc("Log file to write to. E.g. /var/log/zrenderer.log. Leaving it empty will log to stdout.")
         string logfile = "";
 
+        @Desc("Path to the System folder of the client. Its Iteminfo is used to find the icon and collection image of an item id.")
+        string systempath = "System";
+
         @Desc("Access tokens file. File in which access tokens will be stored in. If the file does not exist it will be generated.")
         string tokenfile = "accesstokens.conf";
 

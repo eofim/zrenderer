@@ -55,6 +55,7 @@ A tool to render sprites from Ragnarok Online
                    --hosts Hostnames of the server. Can contain multiple comma separated values. Default: localhost
                     --port Port of the server. Default: 11011
                  --logfile Log file to write to. E.g. /var/log/zrenderer.log. Leaving it empty will log to stdout. Default: 
+              --systempath Path to the System folder of the client. Its Iteminfo is used to find the icon and collection image of an item id. Default: System
                --tokenfile Access tokens file. File in which access tokens will be stored in. If the file does not exist it will be generated. Default: accesstokens.conf
               --enableCORS Setting this to true will add CORS headers to all responses as well as adding an additional OPTIONS route that returns the CORS headers. Default: false
          --allowCORSOrigin Comma separated list of origins that are allowed access through CORS. Set this to a single '*' to allow access from any origin. Example: https://example.com. Default: 
@@ -63,7 +64,7 @@ A tool to render sprites from Ragnarok Online
           --privateKeyFile Path to the private key file used by TLS/SSL. Default: 
 -h                  --help This help information.
 ```
-Options _hosts_, _port_, _logfile_ and _tokenfile_ are ignored for the CLI tool.
+Options _hosts_, _port_, _logfile_, _systempath_ and _tokenfile_ are ignored for the CLI tool.
 ### Example
 If not otherwise specified the requested sprites will be renderered as an APNG animation of the first action (0, Stand).
 
@@ -112,6 +113,18 @@ You can find the openApi specifications here: [OpenAPI specifications](https://g
 
 And documentation here: https://github.com/zhad3/zrenderer/tree/main/server/api-doc.  
 The html can be viewed directly here: https://z0q.neocities.org/ragnarok-online-tools/zrenderer/api/
+
+### Item icons and collection images
+Copy the `System` folder of the client next to the server, or set _systempath_ to it. The Iteminfo is run like the client
+does (including files it loads and compiled files) and read once at startup. The images come from _resourcepath_ or _grf_.
+
+| Route | Returns |
+|-------|---------|
+| `GET /item/icon/501` | Inventory icon of the item as PNG |
+| `GET /item/collection/501` | Collection image of the item as PNG |
+| `GET /collection/name` | Collection image by file name (without `.bmp`) as PNG |
+
+These routes do not require an access token.
 
 ## Hat effects
 Hat effects (e.g. _Costume Spotlight_) are drawn when their ids are passed with `--hateffect` (CLI/config) or

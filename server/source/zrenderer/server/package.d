@@ -83,6 +83,11 @@ int main(string[] args)
         return 1;
     }
 
+    import iteminfo : loadItemResourceNames;
+    import vibe.core.log : logWarn;
+
+    itemResourceNames = loadItemResourceNames(config.systempath, (_, msg) => logWarn("%s", msg));
+
     import zrenderer.server.downloads : DownloadManager, downloadManager;
 
     downloadManager = new DownloadManager();
@@ -96,6 +101,7 @@ int main(string[] args)
     router.post("/render", &handleRenderRequest);
     router.get("/download/:id", &handleDownloadRequest);
     router.get("/item/icon/:id", &handleItemIcon);
+    router.get("/item/collection/:id", &handleItemCollection);
     router.get("/collection/:name", &handleCollectionIcon);
     router.get("/token/info", &getAccessTokenInfo);
     router.get("/admin/tokens", &getAccessTokens);
@@ -109,6 +115,7 @@ int main(string[] args)
         router.corsOptionsRoute!("/render", "POST");
         router.corsOptionsRoute!("/download/:id", "GET");
         router.corsOptionsRoute!("/item/icon/:id", "GET");
+        router.corsOptionsRoute!("/item/collection/:id", "GET");
         router.corsOptionsRoute!("/collection/:name", "GET");
         router.corsOptionsRoute!("/token/info", "GET");
         router.corsOptionsRoute!("/admin/tokens", "GET, POST");
