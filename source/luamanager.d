@@ -4,6 +4,7 @@ import std.typecons : Flag, No, Yes;
 import luad.state : LuaState;
 import resource : ResourceManager;
 import linearalgebra : Vector2;
+import luamerge : TableFile, loadMergedTables;
 import logging : LogLevel, LogDg;
 import config : Gender;
 
@@ -23,35 +24,46 @@ void loadRequiredLuaFiles(ref LuaState L, ResourceManager resManager, LogDg log)
         "IsTopLayer": true
     ];
 
-    luaLoader("datainfo/accessoryid", resManager, L, log);
-    luaLoader("datainfo/accname", resManager, L, log);
+    // The official client uses lowercase names while some translation projects use CamelCase
+    const hatEffectIds = TableFile(["hateffectinfo/hateffectids", "hateffectinfo/HatEffectIDs"], true);
+    const hatEffectInfo = TableFile(["hateffectinfo/hateffectinfo", "hateffectinfo/HatEffectInfo"], true);
+
+    loadMergedTables(L, resManager, log, [
+        TableFile(["datainfo/accessoryid"]),
+        TableFile(["datainfo/spriterobeid"]),
+        TableFile(["datainfo/npcidentity"]),
+        TableFile(["datainfo/jobidentity"]),
+        TableFile(["skillinfoz/jobinheritlist"]),
+        hatEffectIds
+    ], [
+        TableFile(["datainfo/accname"]),
+        TableFile(["datainfo/spriterobename"]),
+        TableFile(["datainfo/weapontable"]),
+        TableFile(["datainfo/jobname"]),
+        TableFile(["datainfo/shadowtable"], true),
+        TableFile(["spreditinfo/biglayerdir_female"]),
+        TableFile(["spreditinfo/biglayerdir_male"]),
+        TableFile(["spreditinfo/_new_biglayerdir_female"]),
+        TableFile(["spreditinfo/_new_biglayerdir_male"]),
+        TableFile(["spreditinfo/_new_smalllayerdir_female"]),
+        TableFile(["spreditinfo/_new_smalllayerdir_male"]),
+        TableFile(["spreditinfo/smalllayerdir_female"]),
+        TableFile(["spreditinfo/smalllayerdir_male"]),
+        hatEffectInfo
+    ]);
+
+    // Functions are only loaded from the source with the highest priority
     luaLoader("datainfo/accname_f", resManager, L, log);
-    luaLoader("datainfo/spriterobeid", resManager, L, log);
-    luaLoader("datainfo/spriterobename", resManager, L, log);
     luaLoader("datainfo/spriterobename_f", resManager, L, log);
-    luaLoader("datainfo/weapontable", resManager, L, log);
     luaLoader("datainfo/weapontable_f", resManager, L, log);
-    luaLoader("datainfo/npcidentity", resManager, L, log);
-    luaLoader("datainfo/jobidentity", resManager, L, log);
-    luaLoader("datainfo/jobname", resManager, L, log);
     luaLoader("datainfo/jobname_f", resManager, L, log);
-    luaLoader("datainfo/shadowtable", resManager, L, log, Yes.optional);
     luaLoader("datainfo/shadowtable_f", resManager, L, log, Yes.optional);
-    luaLoader("skillinfoz/jobinheritlist", resManager, L, log);
     luaLoader("spreditinfo/2dlayerdir_f", resManager, L, log);
-    luaLoader("spreditinfo/biglayerdir_female", resManager, L, log);
-    luaLoader("spreditinfo/biglayerdir_male", resManager, L, log);
     luaLoader("spreditinfo/_new_2dlayerdir_f", resManager, L, log);
-    luaLoader("spreditinfo/_new_biglayerdir_female", resManager, L, log);
-    luaLoader("spreditinfo/_new_biglayerdir_male", resManager, L, log);
-    luaLoader("spreditinfo/_new_smalllayerdir_female", resManager, L, log);
-    luaLoader("spreditinfo/_new_smalllayerdir_male", resManager, L, log);
-    luaLoader("spreditinfo/smalllayerdir_female", resManager, L, log);
-    luaLoader("spreditinfo/smalllayerdir_male", resManager, L, log);
     luaLoader("offsetitempos/offsetitempos_f", resManager, L, log);
     luaLoader("offsetitempos/offsetitempos", resManager, L, log);
 
-    loadHatEffectLuaFiles(L, resManager, log);
+    loadHatEffectLuaFiles(L, log);
 
     import luad.error : LuaErrorException;
     import luad.lfunction : LuaFunction;
@@ -103,37 +115,11 @@ private void luaLoader(string luaFilename, ResourceManager resManager, ref LuaSt
     }
 }
 
-private void loadHatEffectLuaFiles(ref LuaState L, ResourceManager resManager, LogDg log)
+private void loadHatEffectLuaFiles(ref LuaState L, LogDg log)
 {
     import hateffect : HatEffectLuaHelpers, HatEffectTableFile;
     import luad.error : LuaErrorException;
-    import resource : ResourceException;
     import std.file : exists;
-
-    // The official client uses lowercase names while some translation projects use CamelCase
-    bool loadFirstOf(string[] luaFilenames)
-    {
-        string lastError;
-        foreach (luaFilename; luaFilenames)
-        {
-            try
-            {
-                luaLoader(luaFilename, resManager, L, log);
-                return true;
-            }
-            catch (ResourceException err)
-            {
-                lastError = err.msg;
-            }
-        }
-        log(LogLevel.info, lastError ~ ". Hat effects will not be available.");
-        return false;
-    }
-
-    if (loadFirstOf(["hateffectinfo/hateffectids", "hateffectinfo/HatEffectIDs"]))
-    {
-        loadFirstOf(["hateffectinfo/hateffectinfo", "hateffectinfo/HatEffectInfo"]);
-    }
 
     try
     {

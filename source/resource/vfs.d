@@ -51,16 +51,15 @@ private string keyOf(string path)
     return key.startsWith(root ~ "/") ? key[root.length + 1 .. $] : "";
 }
 
-enum size_t NotFound = size_t.max;
-
-/// Where path is found: 0 is the disk, followed by the GRFs. Lower ranks have priority.
-size_t rankOf(string path)
+/// Everywhere path is found: 0 is the disk, followed by the GRFs. Lower ranks have priority.
+size_t[] ranksOf(string path)
 {
     import std.file : exists;
 
+    size_t[] ranks;
     if (exists(path))
     {
-        return 0;
+        ranks ~= 0;
     }
 
     if (mountedGrfs.length > 0)
@@ -70,26 +69,33 @@ size_t rankOf(string path)
         {
             if (grf.contains(key))
             {
-                return i + 1;
+                ranks ~= i + 1;
             }
         }
     }
 
-    return NotFound;
+    return ranks;
 }
 
 bool resourceExists(string path)
 {
-    return rankOf(path) != NotFound;
+    return ranksOf(path).length > 0;
 }
 
 /// Throws: ResourceException
 ubyte[] readResource(string path)
 {
+    const ranks = ranksOf(path);
+    return readResource(path, ranks.length > 0 ? ranks[0] : 0);
+}
+
+/// Reads path from the source with the given rank, see ranksOf
+/// Throws: ResourceException
+ubyte[] readResource(string path, size_t rank)
+{
     import std.file : read, FileException;
 
-    const rank = rankOf(path);
-    if (rank != 0 && rank != NotFound)
+    if (rank > 0)
     {
         return mountedGrfs[rank - 1].read(keyOf(path));
     }

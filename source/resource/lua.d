@@ -2,6 +2,13 @@ module resource.lua;
 
 import resource.base;
 
+struct LuaVersion
+{
+    size_t rank; // See resource.vfs.ranksOf
+    string filename;
+    ubyte[] buffer;
+}
+
 class LuaResource : BaseResource
 {
     private ubyte[] _buffer;
@@ -14,6 +21,33 @@ class LuaResource : BaseResource
         super(filename, resourcePath, filePath, fileExtensions);
     }
 
+    /// The file as it exists in every source (disk and GRFs), highest priority first
+    LuaVersion[] versions() const
+    {
+        import resource.vfs : ranksOf, readResource;
+        import std.algorithm.sorting : sort;
+        import std.array : array;
+        import std.path : setExtension;
+
+        LuaVersion[size_t] byRank;
+
+        // The later extension is preferred if a source has more than one
+        foreach (extension; fileExtensions)
+        {
+            const filename = setExtension(this._filename, extension);
+            foreach (rank; ranksOf(filename))
+            {
+                auto buffer = readResource(filename, rank);
+                if (buffer.length > 0)
+                {
+                    byRank[rank] = LuaVersion(rank, filename, buffer);
+                }
+            }
+        }
+
+        return byRank.values.sort!((a, b) => a.rank < b.rank).array;
+    }
+
     override void load()
     {
         if (this._filename.length == 0)
@@ -21,36 +55,15 @@ class LuaResource : BaseResource
             return;
         }
 
-        import resource.vfs : NotFound, rankOf, readResource;
         import std.exception : enforce;
         import std.format : format;
-        import std.path : setExtension;
 
-        const basename = this._filename;
-        size_t bestRank = NotFound;
-
-        // The source with the highest priority wins, no matter which extension it uses
-        foreach (extension; this.fileExtensions)
-        {
-            const filename = setExtension(basename, extension);
-            const rank = rankOf(filename);
-
-            if (rank == NotFound || rank > bestRank)
-            {
-                continue;
-            }
-
-            auto buffer = readResource(filename);
-            if (buffer.length > 0)
-            {
-                bestRank = rank;
-                this._filename = filename;
-                this._buffer = buffer;
-            }
-        }
-
-        enforce!ResourceException(bestRank != NotFound,
+        auto versions = this.versions();
+        enforce!ResourceException(versions.length > 0,
                 format("LuaResource (%s) does not exist or is empty", this.name));
+
+        this._filename = versions[0].filename;
+        this._buffer = versions[0].buffer;
 
         this._usable = true;
     }

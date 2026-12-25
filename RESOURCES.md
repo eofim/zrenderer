@@ -8,6 +8,10 @@ Nothing has to be extracted when the GRF files are passed with `--grf` (or `grf=
 `./zrenderer --grf=custom.grf,data.grf --job=1001`
 
 * The first GRF has the highest priority, like in the client's `DATA.INI`.
+* Several GRFs (e.g. your own, kRO and bRO) can be combined. A file missing in one GRF is taken from the next one.
+* The Lua tables (headgears, garments, jobs, weapons, shadows, layers and hat effects) of all GRFs are merged by id, so
+  an outdated table is completed by the others. If an id exists more than once, the GRF with the highest priority wins.
+  Lua functions (`*_f`, `offsetitempos`) are only read from the GRF with the highest priority that has them.
 * Files in the resource directory (`resourcepath`) are optional and preferred over the GRFs.
 * GRF versions 0x200 and 0x300 are supported, including the default GRF encryption. GRFs encrypted with a custom key are not.
 * The file tables are read once at startup. Restart the server after changing a GRF and clear the output directory if `returnExistingFiles` is enabled.
