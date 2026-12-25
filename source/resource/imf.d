@@ -74,17 +74,9 @@ class ImfResource : BaseResource
             return;
         }
 
-        import std.stdio : File;
-        import std.exception : collectException, ErrnoException, enforce;
+        import resource.vfs : readResource;
 
-        File fileHandle;
-        auto err = collectException!ErrnoException(
-                File(this.filename, "rb"),
-                fileHandle);
-
-        enforce!ResourceException(!err, err.msg); // Re-throw ErrnoException as ResourceException
-
-        this._buffer = fileHandle.rawRead(new ubyte[fileHandle.size()]);
+        this._buffer = readResource(this.filename);
 
         this.readData(this._buffer);
         this._usable = true;

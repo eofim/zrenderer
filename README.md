@@ -29,6 +29,7 @@ A tool to render sprites from Ragnarok Online
 -c                --config Specific config file to use instead of the default. Default: zrenderer.conf
 -o                --outdir Output directory where all rendered sprites will be saved to. Default: output
             --resourcepath Path to the resource directory. All resources are tried to be found within this directory. Default: 
+                     --grf GRF files to read resources from. Can contain multiple comma separated values, the first one has the highest priority. Files in the resource directory are preferred over the GRFs. Default: 
 -j                   --job Job id(s) which should be rendered. Can contain multiple comma separated values. Default: 
 -g                --gender Gender of the player character. Possible values are: 'male' (1) or 'female' (0). Default: male
                     --head Head id which should be used when drawing a player. Default: 1

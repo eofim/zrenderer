@@ -1,7 +1,7 @@
 module resource.casepath;
 
 /**
-  Returns the path as it exists on disk. If the exact path does not exist
+  Returns the path as it exists on disk or inside of a GRF. If the exact path does not exist
   every path component below baseDirectory is looked up case-insensitively.
   This is needed because the client data (e.g. hateffectinfo) references files
   with mixed casing that do not necessarily match the extracted files.
@@ -20,7 +20,15 @@ string findPathCaseInsensitive(string baseDirectory, string relativePath)
         return exactPath;
     }
 
-    return findComponents(baseDirectory, pathSplitter(relativePath).array);
+    const found = findComponents(baseDirectory, pathSplitter(relativePath).array);
+    if (found.length > 0)
+    {
+        return found;
+    }
+
+    import resource.vfs : resourceExists;
+
+    return resourceExists(exactPath) ? exactPath : "";
 }
 
 /**

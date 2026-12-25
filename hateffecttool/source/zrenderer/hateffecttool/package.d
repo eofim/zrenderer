@@ -61,7 +61,9 @@ int main(string[] args)
     try
     {
         import luamanager : loadRequiredLuaFiles;
+        import resource.vfs : mountGrfs;
 
+        mountGrfs(config.resourcepath, config.grf);
         loadRequiredLuaFiles(L, resManager, &consoleLogger);
     }
     catch (ResourceException err)
@@ -251,7 +253,15 @@ private string[] listFiles(string directory, string pattern, bool recursive)
     import std.file : dirEntries, exists, isDir, SpanMode, FileException;
     import std.path : relativePath, dirSeparator;
 
-    string[] files;
+    import resource.vfs : listGrfFiles;
+    import std.algorithm.iteration : filter;
+    import std.algorithm.searching : canFind;
+    import std.array : array;
+    import std.path : globMatch;
+
+    string[] files = listGrfFiles(directory)
+        .filter!(file => globMatch(file, "*" ~ pattern) && (recursive || !file.canFind('/')))
+        .array;
 
     if (!exists(directory) || !isDir(directory))
     {

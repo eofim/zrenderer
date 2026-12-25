@@ -5,6 +5,8 @@ import std.string : split, strip;
 import std.regex : regex, matchFirst, match;
 import std.conv : to;
 import std.typecons : Nullable;
+import std.utf : toUTF8;
+import zencoding.windows949 : fromWindows949;
 
 /// Estrutura para armazenar informações de um item
 struct ItemInfo
@@ -24,16 +26,17 @@ ItemInfo[] parseItemInfoFile(string filepath)
         return [];
     }
     
-    string content = read(filepath);
+    // Nomes de recursos usam Windows-949, como no cliente
+    string content = fromWindows949(cast(ubyte[]) read(filepath)).toUTF8;
     ItemInfo[] items;
     
     // Regex para encontrar entradas de itens: [ID] = { ... }
     // Procura por padrões como [123] = { ... }
     auto itemIdPattern = regex(r"\[(\d+)\]\s*=\s*\{", "g");
-    auto identifiedResourcePattern = regex(r"identifiedResourceName\s*=\s*\"([^\"]+)\"");
-    auto identifiedDisplayPattern = regex(r"identifiedDisplayName\s*=\s*\"([^\"]+)\"");
-    auto unidentifiedResourcePattern = regex(r"unidentifiedResourceName\s*=\s*\"([^\"]+)\"");
-    auto unidentifiedDisplayPattern = regex(r"unidentifiedDisplayName\s*=\s*\"([^\"]+)\"");
+    auto identifiedResourcePattern = regex(`identifiedResourceName\s*=\s*"([^"]+)"`);
+    auto identifiedDisplayPattern = regex(`identifiedDisplayName\s*=\s*"([^"]+)"`);
+    auto unidentifiedResourcePattern = regex(`unidentifiedResourceName\s*=\s*"([^"]+)"`);
+    auto unidentifiedDisplayPattern = regex(`unidentifiedDisplayName\s*=\s*"([^"]+)"`);
     
     size_t lastPos = 0;
     
@@ -46,7 +49,7 @@ ItemInfo[] parseItemInfoFile(string filepath)
             item.id = m.captures[1].to!uint;
             
             // Encontra o bloco do item (até o próximo [ ou fim do arquivo)
-            size_t blockStart = m.pre.length + m.match.length;
+            size_t blockStart = m.pre.length + m.hit.length;
             size_t blockEnd = content.length;
             
             // Procura pelo próximo [ID] = {

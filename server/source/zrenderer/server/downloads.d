@@ -34,7 +34,7 @@ private:
     /// Limpa downloads expirados periodicamente
     void cleanupExpired()
     {
-        import vibe.core.task : sleep;
+        import vibe.core.core : sleep;
         import std.datetime : hours;
         
         while (_running)
@@ -73,26 +73,26 @@ public:
     {
         _mutex = new Mutex();
         _running = true;
-        runTask(&cleanupExpired);
+        runTask(() @trusted nothrow {
+            try
+            {
+                cleanupExpired();
+            }
+            catch (Exception err)
+            {
+                logWarn("Download cleanup stopped: %s", err.msg);
+            }
+        });
     }
     
     /// Adiciona um arquivo para download temporário e retorna um ID único
     string addDownload(string filepath)
     {
-        import std.random : uniform;
-        import std.digest.md : MD5;
-        import std.digest : toHexString;
-        
-        // Gera um ID único baseado em timestamp + random
-        auto now = Clock.currTime();
-        auto timestamp = now.toUnixTime.to!string;
-        auto random = uniform(0, 1000000).to!string;
-        auto input = timestamp ~ random ~ filepath;
-        
-        MD5 hash;
-        hash.put(input);
-        string id = hash.finish().toHexString();
-        
+        import std.uuid : randomUUID;
+
+        const now = Clock.currTime();
+        const id = randomUUID().toString();
+
         synchronized (_mutex)
         {
             downloads[id] = filepath;
@@ -158,7 +158,7 @@ public:
         
         synchronized (_mutex)
         {
-            ids = downloads.keys.array;
+            ids = downloads.keys;
         }
         
         foreach (id; ids)
@@ -168,5 +168,5 @@ public:
     }
 }
 
-/// Instância global do gerenciador de downloads
-__gshared DownloadManager downloadManager = new DownloadManager();
+/// Instância global do gerenciador de downloads, criada ao iniciar o servidor
+__gshared DownloadManager downloadManager;

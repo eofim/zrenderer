@@ -59,7 +59,7 @@ class ResourceManager
     bool exists(ResourceType)(string filename)
         if (is(ResourceType : BaseResource))
     {
-        import std.file : exists;
+        import resource.vfs : fileExists = resourceExists;
         import resource.base : buildFilepath;
 
         bool resourceExists = false;
@@ -69,7 +69,7 @@ class ResourceManager
             foreach (ext; ResourceType.fileExtensions)
             {
                 scope path = buildFilepath(this._resourcePath, ResourceType.filePath, filename, ext);
-                resourceExists = exists(path);
+                resourceExists = fileExists(path);
                 if (resourceExists)
                 {
                     break;
@@ -78,13 +78,13 @@ class ResourceManager
         }
         else static if (ResourceType.fileExtensions.length == 0)
         {
-            resourceExists = exists(buildFilepath(this._resourcePath, ResourceType.filePath, filename));
+            resourceExists = fileExists(buildFilepath(this._resourcePath, ResourceType.filePath, filename));
         }
         else
         {
             scope path = buildFilepath(this._resourcePath, ResourceType.filePath, filename,
                     ResourceType.fileExtensions[0]);
-            resourceExists = exists(path);
+            resourceExists = fileExists(path);
         }
 
         return resourceExists;

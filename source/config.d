@@ -111,6 +111,10 @@ struct Config
             "this directory.")
     string resourcepath = "";
 
+    @Desc("GRF files to read resources from. Can contain multiple comma separated values, the first " ~
+            "one has the highest priority. Files in the resource directory are preferred over the GRFs.")
+    string[] grf;
+
     @Short("j") @Desc("Job id(s) which should be rendered. Can contain multiple comma " ~
             "separated values as well as ranges (e.g. '1001-1999'). Providing a single value " ~
             "of 'none' will not render the body, only the head with headgers.")

@@ -2,7 +2,18 @@
 
 The renderer just as the official client requires a certain amount of files to run which are included in the GRF files.
 
-The files need to be **unencrypted** and **uncompressed**. It was decided to not directly reference the GRF because it is easier to implement. It also reduces the load on memory usage (but increases disk usage).
+## Reading from GRF files
+Nothing has to be extracted when the GRF files are passed with `--grf` (or `grf=` in the config file):
+
+`./zrenderer --grf=custom.grf,data.grf --job=1001`
+
+* The first GRF has the highest priority, like in the client's `DATA.INI`.
+* Files in the resource directory (`resourcepath`) are optional and preferred over the GRFs.
+* GRF versions 0x200 and 0x300 are supported, including the default GRF encryption. GRFs encrypted with a custom key are not.
+* The file tables are read once at startup. Restart the server after changing a GRF and clear the output directory if `returnExistingFiles` is enabled.
+
+## Extracting the files
+Without `--grf` the files need to be **unencrypted** and **uncompressed**.
 
 You can use https://github.com/zhad3/zextractor to extract the required files. It allows setting filters which extract only the required files.
 

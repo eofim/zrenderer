@@ -29,19 +29,15 @@ class TextureResource : BaseResource
     override void load()
     {
         import resource.casepath : findPathCaseInsensitive;
-        import std.exception : enforce, collectException, ErrnoException;
-        import std.stdio : File;
+        import resource.vfs : readResource;
+        import std.exception : enforce;
 
         const path = findPathCaseInsensitive(this._baseDirectory, this._relativeFilename);
         enforce!ResourceException(path.length > 0, "Texture does not exist: " ~ this.filename);
 
         this._filename = path;
 
-        File fileHandle;
-        auto err = collectException!ErrnoException(File(path, "rb"), fileHandle);
-        enforce!ResourceException(!err, err is null ? "" : err.msg);
-
-        this.load(fileHandle.rawRead(new ubyte[fileHandle.size()]));
+        this.load(readResource(path));
     }
 
     override void load(const(ubyte)[] buffer)

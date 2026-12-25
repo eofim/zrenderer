@@ -24,17 +24,12 @@ class PaletteResource : BaseResource
             return;
         }
 
-        import std.stdio : File;
-        import std.exception : collectException, ErrnoException, enforce;
+        import resource.vfs : readResource;
+        import std.exception : enforce;
 
-        File fileHandle;
-        auto err = collectException!ErrnoException(
-                File(this.filename, "rb"),
-                fileHandle);
-
-        enforce!ResourceException(!err, err.msg); // Re-throw ErrnoException as ResourceException
-
-        this._palette = fileHandle.rawRead(new Color[256]);
+        auto buffer = readResource(this.filename);
+        enforce!ResourceException(buffer.length >= 256 * Color.sizeof, "Palette is truncated: " ~ this.filename);
+        this._palette = cast(Color[]) buffer[0 .. 256 * Color.sizeof];
 
         this._usable = true;
     }

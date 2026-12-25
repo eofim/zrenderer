@@ -11,7 +11,7 @@ import vibe.http.status;
 import zrenderer.server.globals : defaultConfig;
 import zrenderer.server.routes : setErrorResponse;
 import iteminfo : ItemInfo, loadAllItemInfos, findItemById;
-import imageformats.bmp : loadBmpFile, removeMagentaBackground, rawImageToPngBytes;
+import imageformats.bmp : loadBmpFile, rawImageToPngBytes;
 import draw : RawImage;
 
 /// Cache de ItemInfos carregados
@@ -40,7 +40,7 @@ void ensureItemInfosLoaded()
         {
             if (exists(path))
             {
-                systemPath = absolutePath(path);
+                systemPath = dirName(absolutePath(path));
                 found = true;
                 break;
             }
@@ -72,9 +72,11 @@ Nullable!string findItemTexturePath(string resourceName, string textureType = "i
         buildPath(defaultConfig.resourcepath, "data", "texture", "유저인터페이스", textureType, resourceName ~ ".bmp"),
     ];
     
+    import resource.vfs : resourceExists;
+
     foreach (path; possiblePaths)
     {
-        if (exists(path))
+        if (resourceExists(path))
         {
             return Nullable!string(path);
         }
@@ -142,7 +144,6 @@ void handleItemIcon(HTTPServerRequest req, HTTPServerResponse res) @trusted
     try
     {
         RawImage image = loadBmpFile(texturePath.get);
-        removeMagentaBackground(image);
         
         // Converte para PNG e serve
         ubyte[] pngData = rawImageToPngBytes(image);
@@ -190,8 +191,6 @@ void handleCollectionIcon(HTTPServerRequest req, HTTPServerResponse res) @truste
     try
     {
         RawImage image = loadBmpFile(texturePath.get);
-        // Coleções podem não precisar remover fundo magenta, mas vamos fazer mesmo assim
-        removeMagentaBackground(image);
         
         // Converte para PNG e serve
         ubyte[] pngData = rawImageToPngBytes(image);

@@ -21,54 +21,36 @@ class LuaResource : BaseResource
             return;
         }
 
-        bool fileFound = false;
+        import resource.vfs : NotFound, rankOf, readResource;
+        import std.exception : enforce;
+        import std.format : format;
+        import std.path : setExtension;
 
-        import std.exception : ErrnoException;
-        import std.file : FileException;
+        const basename = this._filename;
+        size_t bestRank = NotFound;
 
+        // The source with the highest priority wins, no matter which extension it uses
         foreach (extension; this.fileExtensions)
         {
-            import std.path : setExtension;
+            const filename = setExtension(basename, extension);
+            const rank = rankOf(filename);
 
-            string filename = setExtension(this._filename, extension);
-
-            import std.file : getSize;
-
-            try
+            if (rank == NotFound || rank > bestRank)
             {
-                if (filename.getSize() == 0)
-                {
-                    continue;
-                }
-                fileFound = true;
+                continue;
+            }
+
+            auto buffer = readResource(filename);
+            if (buffer.length > 0)
+            {
+                bestRank = rank;
                 this._filename = filename;
-            }
-            catch (ErrnoException err)
-            {
-                // Skip
-            }
-            catch (FileException err)
-            {
-                // Skip
+                this._buffer = buffer;
             }
         }
 
-        import std.exception : enforce;
-        import std.format : format;
-
-        enforce!ResourceException(fileFound, format("LuaResource (%s) does not exist or is empty", this.name));
-
-        import std.stdio : File;
-        import std.exception : collectException, ErrnoException;
-
-        File fileHandle;
-        auto err = collectException!ErrnoException(
-                File(this.filename, "rb"),
-                fileHandle);
-
-        enforce!ResourceException(!err, err.msg); // Re-throw ErrnoException as ResourceException
-
-        this._buffer = fileHandle.rawRead(new ubyte[fileHandle.size()]);
+        enforce!ResourceException(bestRank != NotFound,
+                format("LuaResource (%s) does not exist or is empty", this.name));
 
         this._usable = true;
     }

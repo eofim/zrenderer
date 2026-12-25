@@ -52,9 +52,11 @@ string[] run(immutable Config config, LogDg log, LuaState L = null,
 
         import luamanager : loadRequiredLuaFiles;
         import resource : ResourceException;
+        import resource.vfs : mountGrfs;
 
         try
         {
+            mountGrfs(config.resourcepath, config.grf);
             loadRequiredLuaFiles(L, resManager, log);
         }
         catch (ResourceException err)

@@ -70,6 +70,23 @@ int main(string[] args)
         return 1;
     }
 
+    import resource.base : ResourceException;
+    import resource.vfs : mountGrfs;
+
+    try
+    {
+        mountGrfs(config.resourcepath, config.grf);
+    }
+    catch (ResourceException err)
+    {
+        stderr.writeln(err.msg);
+        return 1;
+    }
+
+    import zrenderer.server.downloads : DownloadManager, downloadManager;
+
+    downloadManager = new DownloadManager();
+
     auto router = new URLRouter;
 
     if (defaultConfig.enableCORS)
