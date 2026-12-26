@@ -1,24 +1,50 @@
 module iteminfo;
 
 import logging : LogLevel, LogDg;
+import luad.state : LuaState;
 
 /**
-  Loads the resource names (used by icons and collections) of all items by running the Iteminfo of the client
-  the same way the client does. So files loaded with require or dofile, their priority and compiled files work too.
+  Loads the resource names (used by icons and collections) of all items.
   Returns: Resource name by item id. Empty if systemPath does not contain an Iteminfo.
  */
 string[uint] loadItemResourceNames(string systemPath, LogDg log)
 {
+    string[uint] names;
+
+    auto L = new LuaState;
+    L.openLibs();
+
+    L["__zr_AddItem"] = delegate void(uint id, string unidentified, string identified) {
+        const name = identified.length > 0 ? identified : unidentified;
+        if (name.length > 0)
+        {
+            names[id] = decodeResourceName(name);
+        }
+    };
+    L.doString(q"LUA
+function AddItem(id, _, unidentifiedResource, _, identifiedResource)
+    __zr_AddItem(id, unidentifiedResource or "", identifiedResource or "")
+    return true, "good"
+end
+LUA");
+
+    runItemInfo(L, systemPath, log);
+    return names;
+}
+
+/**
+  Runs the Iteminfo of the client the same way the client does. So files loaded with require or dofile, their
+  priority and compiled files work too. The Add* functions it calls (e.g. AddItem) are optional and have to be
+  defined in L.
+ */
+void runItemInfo(LuaState L, string systemPath, LogDg log)
+{
     import luad.error : LuaErrorException;
-    import luad.state : LuaState;
     import resource.casepath : findPathCaseInsensitive;
-    import resource.str : decodeName;
     import std.array : replace;
     import std.file : read;
-    import std.path : absolutePath, baseName, buildNormalizedPath, dirName;
-    import std.string : endsWith;
+    import std.path : absolutePath, buildNormalizedPath, dirName;
 
-    string[uint] names;
     const system = buildNormalizedPath(absolutePath(systemPath));
 
     string mainFile;
@@ -34,11 +60,8 @@ string[uint] loadItemResourceNames(string systemPath, LogDg log)
     if (mainFile.length == 0)
     {
         log(LogLevel.warning, "No Iteminfo found in \"" ~ system ~ "\". Item icons and collections by id are not available.");
-        return names;
+        return;
     }
-
-    auto L = new LuaState;
-    L.openLibs();
 
     // name is a module ("System.Folder.File") or a path ("System/Folder/File.lub") relative to the client
     L["__zr_Read"] = delegate string(string name, bool isModule) {
@@ -72,14 +95,6 @@ string[uint] loadItemResourceNames(string systemPath, LogDg log)
         return "";
     };
 
-    L["__zr_AddItem"] = delegate void(uint id, string unidentified, string identified) {
-        const name = identified.length > 0 ? identified : unidentified;
-        if (name.length > 0)
-        {
-            names[id] = isUtf8Korean(name) ? name : decodeName(cast(const(ubyte)[]) name);
-        }
-    };
-
     try
     {
         L.doString(ClientFunctions);
@@ -90,8 +105,14 @@ string[uint] loadItemResourceNames(string systemPath, LogDg log)
     {
         log(LogLevel.error, "While loading " ~ mainFile ~ ": " ~ err.msg);
     }
+}
 
-    return names;
+/// Name of a texture or sprite as UTF-8
+string decodeResourceName(string name)
+{
+    import resource.str : decodeName;
+
+    return isUtf8Korean(name) ? name : decodeName(cast(const(ubyte)[]) name);
 }
 
 // Some clients (e.g. twRO) ship the names as UTF-8 instead of Windows-949
@@ -132,12 +153,7 @@ function dofile(name)
     return run(name, false)
 end
 
-function AddItem(id, _, unidentifiedResource, _, identifiedResource)
-    __zr_AddItem(id, unidentifiedResource or "", identifiedResource or "")
-    return true, "good"
-end
-
--- Descriptions, effects, costume flags etc. are not needed
+-- Everything the caller did not ask for
 setmetatable(_G, { __index = function(_, name)
     if type(name) == "string" and name:match("^Add") then
         return function() return true, "good" end

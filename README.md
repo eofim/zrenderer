@@ -123,8 +123,34 @@ does (including files it loads and compiled files) and read once at startup. The
 | `GET /item/icon/501` | Inventory icon of the item as PNG |
 | `GET /item/collection/501` | Collection image of the item as PNG |
 | `GET /collection/name` | Collection image by file name (without `.bmp`) as PNG |
+| `GET /skill/icon/AB_JUDEX` | Skill icon by the name of the skill as PNG |
+| `GET /map/minimap/prontera` | Minimap by the name of the map as PNG |
+| `GET /status/icon/job1.tga` | Status icon by file name (`icon` in `statuses.json`) as PNG |
 
 These routes do not require an access token.
+
+### Smaller GRFs for the server
+`python grf-slim.py "F:\Ragnarok 2026" D:\out` (Python 3, no packages) reads the GRFs listed in the `DATA.INI` of the client
+and writes `D:\out\client` with only the files used by zrenderer, storing identical files once, and the scripts of the
+`System` folder. Copy `client` next to the server and restart it. Run it again after updating the client.
+The client itself is only read, and the smaller GRFs do not work for the game.
+
+## Exporting texts as JSON
+`./zrenderer-dataexport --config=zrenderer.conf` (`dub build --compiler=ldc2 --build=release :dataexport`) writes the texts
+and tables of the client to `output/json`. Run it again after updating the client. Every file is an object with the id as key.
+
+| File | Content |
+|------|---------|
+| `skills.json` | Name, description, costs, range, requirements and cast times (milliseconds per level) |
+| `jobs.json` | Name, parent job (id) and skill tree (position and skill id) |
+| `statuses.json` | Description and icon of buffs and debuffs |
+| `items.json` | Name, description, slots, view id and texture name |
+| `random-options.json`, `titles.json` | Names |
+| `enchants.json`, `reforms.json`, `lapine-mix.json`, `lapine-upgrade.json`, `packages.json` | Tables as they are in the client |
+| `item-names.json` | Item id by the item name used in the tables above |
+| `achievements.json`, `quests.json`, `maps.json` | Tables of the `System` folder as they are in the client |
+
+Texts contain the color codes of the client (`^777777`). The values are those shown by the client, the server can use others.
 
 ## Hat effects
 Hat effects (e.g. _Costume Spotlight_) are drawn when their ids are passed with `--hateffect` (CLI/config) or

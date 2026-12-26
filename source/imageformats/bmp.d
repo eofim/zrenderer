@@ -2,15 +2,6 @@ module imageformats.bmp;
 
 import draw : RawImage;
 
-/// Carrega um arquivo BMP (da pasta de recursos ou de uma GRF) e retorna uma RawImage
-RawImage loadBmpFile(string filename)
-{
-    import resource.texture : decodeBmp;
-    import resource.vfs : readResource;
-
-    return decodeBmp(readResource(filename), filename);
-}
-
 /// Converte RawImage para PNG em memória (retorna bytes)
 ubyte[] rawImageToPngBytes(const scope RawImage image)
 {

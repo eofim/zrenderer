@@ -10,6 +10,7 @@
         "luad": {"path": "../LuaD/"},
         "zencoding:windows949": "~>1.0"
     },
+    "libs-posix": ["z"],
     "sourcePaths": ["../source/"],
     "importPaths": ["../source/"],
     "mainSourceFile": "source/zrenderer/cli/package.d",

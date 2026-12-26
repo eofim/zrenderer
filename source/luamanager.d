@@ -85,7 +85,7 @@ void loadRequiredLuaFiles(ref LuaState L, ResourceManager resManager, LogDg log)
 
 import resource.lua : LuaResource;
 
-private void luaLoader(string luaFilename, ResourceManager resManager, ref LuaState L, LogDg log, Flag!"optional" optional = No.optional)
+void luaLoader(string luaFilename, ResourceManager resManager, ref LuaState L, LogDg log, Flag!"optional" optional = No.optional)
 {
     import resource : ResourceException;
     try

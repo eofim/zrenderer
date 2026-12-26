@@ -12,6 +12,7 @@
         "vibe-d:http": "==0.9.6"
     },
     "versions": ["VibeDisableCommandLineParsing"],
+    "libs-posix": ["z"],
     "sourcePaths": ["../source/", "./source/"],
     "importPaths": ["../source/", "./source/"],
     "mainSourceFile": "source/zrenderer/server/package.d",

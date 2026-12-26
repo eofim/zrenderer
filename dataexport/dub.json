@@ -1,0 +1,18 @@
+{
+	"description": "Exports the texts and tables of the client (skills, statuses, items, ...) as JSON.",
+	"name": "dataexport",
+    "targetName": "zrenderer-dataexport",
+    "targetPath": "../bin",
+    "targetType": "executable",
+    "dependencies": {
+        "zconfig": "~>1.0",
+        "libpng-apng": "~>1.0",
+        "luad": {"path": "../LuaD/"},
+        "zencoding:windows949": "~>1.0"
+    },
+    "libs-posix": ["z"],
+    "stringImportPaths": ["./views/"],
+    "sourcePaths": ["../source/", "./source/"],
+    "importPaths": ["../source/", "./source/"],
+    "mainSourceFile": "source/zrenderer/dataexport/package.d"
+}

@@ -12,6 +12,7 @@
         "./cli/",
         "./server/",
         "./configgenerator",
-        "./hateffecttool/"
+        "./hateffecttool/",
+        "./dataexport/"
     ]
 }

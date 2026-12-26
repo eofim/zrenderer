@@ -42,24 +42,25 @@ class TextureResource : BaseResource
 
     override void load(const(ubyte)[] buffer)
     {
-        import std.exception : enforce;
-
-        if (buffer.length >= 2 && buffer[0 .. 2] == ['B', 'M'])
-        {
-            this._image = decodeBmp(buffer, this.filename);
-        }
-        else
-        {
-            import std.path : extension;
-            import std.uni : toLower;
-
-            enforce!ResourceException(toLower(extension(this._relativeFilename)) == ".tga",
-                    "Unsupported texture format: " ~ this.filename);
-            this._image = decodeTga(buffer, this.filename);
-        }
-
+        this._image = decodeTexture(buffer, this.filename);
         this._usable = true;
     }
+}
+
+/// Throws: ResourceException
+RawImage decodeTexture(const(ubyte)[] buffer, string filename)
+{
+    import std.exception : enforce;
+    import std.path : extension;
+    import std.uni : toLower;
+
+    if (buffer.length >= 2 && buffer[0 .. 2] == ['B', 'M'])
+    {
+        return decodeBmp(buffer, filename);
+    }
+
+    enforce!ResourceException(toLower(extension(filename)) == ".tga", "Unsupported texture format: " ~ filename);
+    return decodeTga(buffer, filename);
 }
 
 private Color rgba(uint r, uint g, uint b, uint a) pure nothrow @safe @nogc

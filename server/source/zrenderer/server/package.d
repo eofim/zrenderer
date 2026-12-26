@@ -88,6 +88,8 @@ int main(string[] args)
 
     itemResourceNames = loadItemResourceNames(config.systempath, (_, msg) => logWarn("%s", msg));
 
+    minimapAliases = loadMinimapAliases(config.resourcepath);
+
     import zrenderer.server.downloads : DownloadManager, downloadManager;
 
     downloadManager = new DownloadManager();
@@ -103,6 +105,9 @@ int main(string[] args)
     router.get("/item/icon/:id", &handleItemIcon);
     router.get("/item/collection/:id", &handleItemCollection);
     router.get("/collection/:name", &handleCollectionIcon);
+    router.get("/skill/icon/:name", &handleSkillIcon);
+    router.get("/status/icon/:name", &handleStatusIcon);
+    router.get("/map/minimap/:name", &handleMinimap);
     router.get("/token/info", &getAccessTokenInfo);
     router.get("/admin/tokens", &getAccessTokens);
     router.post("/admin/tokens", &newAccessToken);
@@ -117,6 +122,9 @@ int main(string[] args)
         router.corsOptionsRoute!("/item/icon/:id", "GET");
         router.corsOptionsRoute!("/item/collection/:id", "GET");
         router.corsOptionsRoute!("/collection/:name", "GET");
+        router.corsOptionsRoute!("/skill/icon/:name", "GET");
+        router.corsOptionsRoute!("/status/icon/:name", "GET");
+        router.corsOptionsRoute!("/map/minimap/:name", "GET");
         router.corsOptionsRoute!("/token/info", "GET");
         router.corsOptionsRoute!("/admin/tokens", "GET, POST");
         router.corsOptionsRoute!("/admin/tokens/:id", "POST, DELETE");
