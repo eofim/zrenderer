@@ -1,4 +1,4 @@
-"""python grf_slim_test.py: roda o grf-slim.py em um client falso, em uma pasta temporária."""
+"""python scripts/grf_slim_test.py: roda o grf-slim.py em um client falso, em uma pasta temporária."""
 import importlib.util
 import os
 import struct

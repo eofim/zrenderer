@@ -130,7 +130,7 @@ does (including files it loads and compiled files) and read once at startup. The
 These routes do not require an access token.
 
 ### Smaller GRFs for the server
-`python grf-slim.py "F:\Ragnarok 2026" D:\out` (Python 3, no packages) reads the GRFs listed in the `DATA.INI` of the client
+`python scripts/grf-slim.py "F:\Ragnarok 2026" D:\out` (Python 3, no packages) reads the GRFs listed in the `DATA.INI` of the client
 and writes `D:\out\client` with only the files used by zrenderer, storing identical files once, and the scripts of the
 `System` folder. Copy `client` next to the server and restart it. Run it again after updating the client.
 The client itself is only read, and the smaller GRFs do not work for the game.

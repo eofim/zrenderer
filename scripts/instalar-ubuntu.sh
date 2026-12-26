@@ -1,8 +1,8 @@
 #!/bin/bash
 # Compila o zrenderer e instala como serviço no Ubuntu. Pode ser rodado de novo para atualizar.
-# Rode com o usuário do serviço (não com sudo): ./instalar-ubuntu.sh
+# Rode com o usuário do serviço (não com sudo): ./scripts/instalar-ubuntu.sh
 set -euo pipefail
-cd "$(dirname "$(readlink -f "$0")")"
+cd "$(dirname "$(readlink -f "$0")")/.."
 
 for file in updates.grf kafraverse-content.grf data.grf maps.grf palette.grf System/Iteminfo.lua; do
     if [ ! -f "client/$file" ]; then

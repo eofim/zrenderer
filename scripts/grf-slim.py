@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Separa do client só o que o zrenderer usa. O client é apenas lido, nunca alterado.
 
-Uso:  python grf-slim.py "F:\\Ragnarok 2026" [pasta de saida]
+Uso:  python scripts/grf-slim.py "F:\\Ragnarok 2026" [pasta de saida]
 
 Gera <pasta de saida>/client com os GRFs reduzidos e a pasta System. Copie "client" para a pasta do
 zrenderer no servidor e reinicie. Os GRFs reduzidos servem só para o zrenderer, não para o jogo.
