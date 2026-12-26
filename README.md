@@ -1,5 +1,208 @@
 # zrenderer
 
+Desenha personagens, monstros, visuais e efeitos do Ragnarok Online e entrega ícones, collections e minimapas, lendo
+direto dos GRFs do client. Funciona como servidor web ou pela linha de comando.
+
+Esta versão é baseada no [zrenderer de zhad3](https://github.com/zhad3/zrenderer) e acrescenta:
+* leitura direta de GRF (0x200 e 0x300), com vários GRFs juntos e tabelas Lua mescladas;
+* efeitos de visuais (hat effects);
+* rotas de ícones, collections e minimapas;
+* exportação dos textos do client para JSON;
+* redução dos GRFs para o servidor e instalador para o Ubuntu.
+
+**Índice**
+* [Guia em português](#guia-em-português)
+  * [1. Preparar os arquivos do client](#1-preparar-os-arquivos-do-client)
+  * [2. Instalar no Ubuntu](#2-instalar-no-ubuntu)
+  * [3. Usar no Windows](#3-usar-no-windows)
+  * [Configuração](#configuração)
+  * [Rotas](#rotas)
+  * [Exportar os textos para JSON](#exportar-os-textos-para-json)
+  * [Atualizar](#atualizar)
+  * [Problemas comuns](#problemas-comuns)
+  * [Pastas do projeto](#pastas-do-projeto)
+* [Reference (English)](#reference-english)
+
+## Guia em português
+
+### 1. Preparar os arquivos do client
+O zrenderer usa só uma parte do client. O script abaixo separa essa parte e guarda uma vez só os arquivos repetidos
+(no client do Kafraverse, 9,2 GB viram 1,7 GB). Ele precisa do Python 3 e de mais nada:
+
+```
+python scripts/grf-slim.py "F:\Ragnarok 2026" "F:\zrenderer"
+```
+
+O resultado é a pasta `F:\zrenderer\client`, com os GRFs do `DATA.INI` reduzidos e os scripts da pasta `System`.
+
+* O client do jogo é apenas lido, nunca alterado.
+* Os GRFs reduzidos servem só para o zrenderer. **Não os copie para a pasta do jogo.**
+
+### 2. Instalar no Ubuntu
+Testado no Ubuntu 24.04. É preciso um usuário com `sudo` e cerca de 5 GB livres.
+
+1. No Ubuntu, baixe o código:
+   ```bash
+   sudo apt update && sudo apt install -y git
+   git clone -b grf-direct https://github.com/eofim/zrenderer.git ~/zrenderer
+   ```
+2. No Windows, envie a pasta `client`:
+   ```
+   scp -r "F:\zrenderer\client" usuario@IP_DO_SERVIDOR:~/zrenderer/
+   ```
+3. No Ubuntu, instale. Não use `sudo` na frente, o script pede a senha quando precisa:
+   ```bash
+   cd ~/zrenderer
+   ./scripts/instalar-ubuntu.sh
+   ```
+
+O script instala o compilador e as bibliotecas, compila o servidor e o exportador e cria o serviço `zrenderer`, que
+liga junto com a máquina. No fim aparece `Pronto: http://127.0.0.1:11011/item/icon/501`.
+
+O token para desenhar personagens e monstros é criado na primeira vez e fica em `accesstokens.conf`, entre a primeira e
+a segunda vírgula da linha. Não o publique.
+
+| Para | Comando |
+|------|---------|
+| Ver se está rodando | `systemctl status zrenderer` |
+| Reiniciar | `sudo systemctl restart zrenderer` |
+| Ver os erros | `journalctl -u zrenderer -n 50` |
+
+### 3. Usar no Windows
+Para compilar, instale o [Build Tools for Visual Studio](https://visualstudio.microsoft.com/downloads/) e o
+[LDC](https://github.com/ldc-developers/ldc/releases) (já traz o `dub`). No *x64 Native Tools Command Prompt*:
+
+```
+git clone -b grf-direct https://github.com/eofim/zrenderer.git
+cd zrenderer
+git submodule update --init
+dub build --compiler=ldc2 --build=release :server
+dub build --compiler=ldc2 --build=release :dataexport
+```
+
+Deixe a pasta `client` da etapa 1 dentro do zrenderer. Ela também pode ser um atalho de pasta:
+`mklink /J client F:\zrenderer\client`.
+
+| Para | Execute |
+|------|---------|
+| Ligar o servidor | `scripts\iniciar-servidor.bat` |
+| Gerar os JSON | `scripts\exportar-dados.bat` |
+
+### Configuração
+Fica no `zrenderer.client.conf`, com caminhos relativos à pasta do projeto. Reinicie o servidor depois de mudar.
+
+| Opção | Uso |
+|-------|-----|
+| `grf` | GRFs separados por vírgula, na ordem do `DATA.INI`. O primeiro tem prioridade |
+| `systempath` | Pasta `System` do client |
+| `hosts` | `127.0.0.1` aceita só a própria máquina. Use `0.0.0.0` se quem acessa está em outra máquina ou em um container |
+| `port` | Porta do servidor, `11011` por padrão |
+| `outdir` | Onde ficam as imagens prontas e os JSON |
+| `returnExistingFiles` | Reaproveita imagens que já foram desenhadas |
+
+Com `hosts=0.0.0.0`, libere a porta no firewall só para quem precisa: as rotas de imagem não pedem token.
+Se o seu client tem GRFs com outros nomes, mude também a lista no começo do `scripts/instalar-ubuntu.sh`.
+
+Todas as opções estão em [zrenderer.example.conf](zrenderer.example.conf).
+
+### Rotas
+
+| Rota | Retorna |
+|------|---------|
+| `GET /item/icon/501` | Ícone do item |
+| `GET /item/collection/501` | Imagem de collection do item |
+| `GET /collection/NOME` | Collection pelo nome do arquivo, sem `.bmp` |
+| `GET /skill/icon/AB_JUDEX` | Ícone da habilidade (`aegisName` do `skills.json`) |
+| `GET /status/icon/job1.tga` | Ícone do status (`icon` do `statuses.json`) |
+| `GET /map/minimap/prontera` | Minimapa do mapa |
+| `POST /render` | Desenha personagem ou monstro. **Precisa do token** |
+
+As imagens saem em PNG. Quando o client não tem a imagem, a resposta é 404. O `/render` responde 204 quando não há nada
+para desenhar.
+
+Um monstro (Poring), sem sombra:
+```bash
+curl -o poring.png -H 'Content-Type: application/json' \
+  -d '{"job": ["1002"], "enableShadow": false}' \
+  'http://127.0.0.1:11011/render?downloadimage&accesstoken=TOKEN'
+```
+
+Um personagem com chapéu, capa e efeito de visual:
+```bash
+curl -o personagem.png -H 'Content-Type: application/json' \
+  -d '{"job": ["4060"], "gender": 1, "head": 5, "headgear": [18], "garment": 3, "hateffect": [174], "action": 7, "frame": 0}' \
+  'http://127.0.0.1:11011/render?downloadimage&accesstoken=TOKEN'
+```
+
+Sem `frame`, a imagem é um PNG animado, que com efeitos pode passar de 3 MB. Sem `downloadimage`, a resposta traz o caminho do arquivo em vez da imagem.
+Os campos têm os mesmos nomes das [opções da linha de comando](#cli).
+
+No site do Kafraverse, o endereço vai no `.env`:
+```
+RENDER_API_URL="http://127.0.0.1:11011/render?downloadimage&accesstoken=TOKEN"
+```
+
+### Exportar os textos para JSON
+Gera habilidades, itens, status, classes, missões, mapas e outros em `output/json`. No Ubuntu, a partir da pasta do
+projeto:
+
+```bash
+bin/zrenderer-dataexport --config=zrenderer.client.conf
+```
+
+O conteúdo de cada arquivo está em [Exporting texts as JSON](#exporting-texts-as-json). Os valores são os que o client
+mostra, e o servidor do jogo pode usar outros. `packages.json` e `enchants.json` trazem chances: confira antes de publicar.
+
+### Atualizar
+**Quando o client mudar**
+1. Rode o `grf-slim.py` de novo, como na etapa 1. No Windows, feche o servidor antes.
+2. Envie a pasta `client` para o Ubuntu, como na etapa 2.
+3. No Ubuntu, apague as imagens antigas, reinicie e gere os JSON de novo:
+   ```bash
+   cd ~/zrenderer
+   sudo systemctl stop zrenderer
+   rm -rf output
+   sudo systemctl start zrenderer
+   bin/zrenderer-dataexport --config=zrenderer.client.conf
+   ```
+
+**Quando o código mudar**
+```bash
+cd ~/zrenderer
+git pull && ./scripts/instalar-ubuntu.sh
+```
+
+### Problemas comuns
+
+| Problema | O que fazer |
+|----------|-------------|
+| `Falta o arquivo .../client/...` na instalação | A pasta `client` não foi enviada ou está em outro lugar. Ela fica dentro do zrenderer |
+| O site em container não acessa o zrenderer | `127.0.0.1` dentro do container é o próprio container. Use `hosts=0.0.0.0` e o IP do servidor na URL |
+| O servidor não liga | Veja `journalctl -u zrenderer -n 50`. Se a porta estiver em uso, há outro zrenderer rodando |
+| Imagem antiga depois de atualizar | Apague a pasta `output` e reinicie |
+| 404 em um ícone | O item não está nos arquivos da pasta `System`, ou a imagem não está nos GRFs |
+| O `/render` recusa o acesso | Confira o token em `accesstokens.conf` |
+| `A saída (...) fica dentro do client` no `grf-slim.py` | A pasta de saída aponta para o jogo. Escolha outra |
+
+### Pastas do projeto
+
+| Pasta | Conteúdo |
+|-------|----------|
+| `client` | GRFs reduzidos e `System`. Não vai para o Git |
+| `output` | Imagens prontas e JSON. Não vai para o Git |
+| `bin` | Programas compilados. Não vai para o Git |
+| `scripts` | Instalador, redução de GRFs e atalhos do Windows |
+| `source` | Código principal |
+| `server`, `cli`, `dataexport`, `hateffecttool`, `configgenerator` | Um programa em cada pasta |
+| `resolver_data` | Nomes de classes e efeitos usados para achar os sprites. O servidor precisa dela |
+| `LuaD` | Biblioteca que lê os arquivos Lua |
+
+Testes: `python scripts/grf_slim_test.py`, `dub test --compiler=ldc2 :cli`, `:server` e `:dataexport`.
+
+---
+
+## Reference (English)
+
 Tool to render sprites from the game Ragnarok Online. This tool is available as either a webservice or as a CLI tool.
 
 ##### Table of contents
@@ -8,8 +211,11 @@ Tool to render sprites from the game Ragnarok Online. This tool is available as 
   * [CLI](#cli)
     * [Example](#example)
   * [Server](#server)
+    * [Item icons and collection images](#item-icons-and-collection-images)
+    * [Smaller GRFs for the server](#smaller-grfs-for-the-server)
+* [Exporting texts as JSON](#exporting-texts-as-json)
 * [Hat effects](#hat-effects)
-* [Docker/Podman](#docker-podman)
+* [Docker/Podman](#dockerpodman)
 * [Dependencies when building](#dependencies-when-building)
   * [Linux](#linux)
   * [Windows](#windows)
@@ -192,7 +398,8 @@ costume mounts: 5 units) unless they have `isIgnoreRiding` or `isAttachedHead`. 
 lowered by 3 units for dorams.
 
 ## Docker/Podman
-You can use the pre-built and published images to run the server.
+You can use the pre-built and published images to run the server. They are built from the original project and do not
+include the features added in this fork.
 
 In a terminal run the following command to get up and running:
 

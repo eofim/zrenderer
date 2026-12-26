@@ -14,6 +14,12 @@ done
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends ldc dub build-essential autoconf automake libtool zlib1g-dev libssl-dev git
 git submodule update --init
+if [ "$(uname -m)" = aarch64 ]; then
+    # A LuaD usa -maarch64, que o gcc não aceita. A libpng grava em "aarch64 arm_hardfloat-release" e o dub procura em "aarch64-release".
+    sed -i 's/ -m$(ARCH)//' LuaD/c/lua5.1.5/src/Makefile
+    dub fetch libpng-apng@1.0.5+apng.1.6.37
+    find ~/.dub/packages -path '*libpng-apng*' -name build_clibs.sh -exec sed -i 's/^ARCH=$DUB_ARCH$/ARCH=${DUB_ARCH%% *}/' {} +
+fi
 dub build --compiler=ldc2 --build=release :server
 dub build --compiler=ldc2 --build=release :dataexport
 
