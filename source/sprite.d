@@ -406,7 +406,8 @@ public:
 
         Vector3 parentOffset = Vector3(0, 0, 0);
 
-        if (this.parent !is null)
+        // Like in the client, sprites without an attach point (e.g. auras) are placed at the feet, not at the head
+        if (this.parent !is null && this.act.attachpoints(action, frame).length > 0)
         {
             uint parentframeindex = frame;
             const playerAction = intToPlayerAction(action);
@@ -429,11 +430,8 @@ public:
             }
             //parentOffset = this.parent.accumulatedOffset(action, frame);
 
-            if (this.act.attachpoints(action, frame).length > 0)
-            {
-                const attachpoint = this.act.attachpoint(action, frame, 0);
-                parentOffset = parentOffset - Vector3(attachpoint.x, attachpoint.y, 0);
-            }
+            const attachpoint = this.act.attachpoint(action, frame, 0);
+            parentOffset = parentOffset - Vector3(attachpoint.x, attachpoint.y, 0);
         }
 
         foreach (i, const actsprite; this.act.sprites(action, frame))
