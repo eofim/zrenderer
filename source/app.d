@@ -715,7 +715,8 @@ Sprite[] processPlayer(uint jobid, LogDg log, immutable Config config, Resolver 
         }
     }
 
-    import resource : Palette, PaletteResource;
+    import draw : Color;
+    import resource : PaletteResource;
 
     PaletteResource bodypalette;
     PaletteResource headpalette;
@@ -765,6 +766,26 @@ Sprite[] processPlayer(uint jobid, LogDg log, immutable Config config, Resolver 
         }
     }
 
+    const(Color)[][2] palettes = [
+        bodypalette !is null && bodypalette.usable ? bodypalette.palette : null,
+        headpalette !is null && headpalette.usable ? headpalette.palette : null
+    ];
+
+    import stylist : StylistColors, parseStylist, stylistPalette;
+
+    StylistColors colors;
+    if (config.stylist.length > 0 && parseStylist(config.stylist, colors))
+    {
+        foreach (i, sprite; [jobid == NoJobId ? null : bodysprite, headsprite])
+        {
+            if (sprite !is null)
+            {
+                const native = palettes[i].length > 0 ? palettes[i] : sprite.spr.palette;
+                palettes[i] = stylistPalette(sprite.spr, native, colors, i == 1, resManager);
+            }
+        }
+    }
+
     if (overwriteFrame)
     {
         import config : toInt;
@@ -778,13 +799,11 @@ Sprite[] processPlayer(uint jobid, LogDg log, immutable Config config, Resolver 
         {
             if (sprite.type == SpriteType.playerbody)
             {
-                bodysprite.loadImagesOfAction(config.action,
-                        bodypalette !is null && bodypalette.usable ? bodypalette.palette : Palette.init);
+                bodysprite.loadImagesOfAction(config.action, palettes[0]);
             }
             else if (headsprite !is null && sprite.type == SpriteType.playerhead)
             {
-                headsprite.loadImagesOfAction(config.action,
-                        headpalette !is null && headpalette.usable ? headpalette.palette : Palette.init);
+                headsprite.loadImagesOfAction(config.action, palettes[1]);
             }
             else
             {
@@ -798,13 +817,11 @@ Sprite[] processPlayer(uint jobid, LogDg log, immutable Config config, Resolver 
         {
             if (sprite.type == SpriteType.playerbody)
             {
-                bodysprite.loadImagesOfFrame(config.action, requestFrame,
-                        bodypalette !is null && bodypalette.usable ? bodypalette.palette : Palette.init);
+                bodysprite.loadImagesOfFrame(config.action, requestFrame, palettes[0]);
             }
             else if (headsprite !is null && sprite.type == SpriteType.playerhead)
             {
-                headsprite.loadImagesOfFrame(config.action, requestFrame,
-                        headpalette !is null && headpalette.usable ? headpalette.palette : Palette.init);
+                headsprite.loadImagesOfFrame(config.action, requestFrame, palettes[1]);
             }
             else if (sprite.type == SpriteType.accessory && sprite.act.frames(config.action).length > 3)
             {

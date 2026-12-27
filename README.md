@@ -6,6 +6,7 @@ direto dos GRFs do client. Funciona como servidor web ou pela linha de comando.
 Esta versão é baseada no [zrenderer de zhad3](https://github.com/zhad3/zrenderer) e acrescenta:
 * leitura direta de GRF (0x200 e 0x300), com vários GRFs juntos e tabelas Lua mescladas;
 * efeitos de visuais (hat effects);
+* cores livres do Stylist do KafraMods (`stylist`);
 * rotas de ícones, collections e minimapas;
 * exportação dos textos do client para JSON;
 * redução dos GRFs para o servidor e instalador para o Ubuntu.
@@ -214,6 +215,7 @@ Tool to render sprites from the game Ragnarok Online. This tool is available as 
     * [Item icons and collection images](#item-icons-and-collection-images)
     * [Smaller GRFs for the server](#smaller-grfs-for-the-server)
 * [Exporting texts as JSON](#exporting-texts-as-json)
+* [Stylist](#stylist-cores-livres-do-kaframods)
 * [Hat effects](#hat-effects)
 * [Docker/Podman](#dockerpodman)
 * [Dependencies when building](#dependencies-when-building)
@@ -249,6 +251,7 @@ A tool to render sprites from Ragnarok Online
 -f                 --frame Frame of the action which should be drawn. Set to -1 to draw all frames. Default: -1
              --bodyPalette Palette for the body sprite. Set to -1 to use the standard palette. Default: -1
              --headPalette Palette for the head sprite. Set to -1 to use the standard palette. Default: -1
+                 --stylist Free colors of the KafraMods Stylist: the 185 bytes of char_stylist.data in hexadecimal. Applied on top of the palettes above. Clothing colors only appear on the body sprite they were made for. Default: 
                  --headdir Direction in which the head should turn. This is only applied to player sprites and only to the stand and sit action. Possible values are: straight, left, right or all. If 'all' is set then this direction system is ignored and all frames are interpreted like any other one. Default: all
             --madogearType The alternative madogear sprite for player characters. Only applicable to madogear jobs. Possible values are 'robot' (0) and 'suit' (2). Default: robot
             --enableShadow Draw shadow underneath the sprite. Default: true
@@ -357,6 +360,22 @@ and tables of the client to `output/json`. Run it again after updating the clien
 | `achievements.json`, `quests.json`, `maps.json` | Tables of the `System` folder as they are in the client |
 
 Texts contain the color codes of the client (`^777777`). The values are those shown by the client, the server can use others.
+
+## Stylist (cores livres do KafraMods)
+`--stylist` (CLI/config) ou `"stylist": "..."` (servidor) recebe as cores que o servidor Kafraverse guarda em
+`char_stylist`, em hexadecimal:
+
+```sql
+SELECT HEX(data) FROM char_stylist WHERE char_id = <id>;
+```
+
+* Cabelo e pele valem para qualquer corpo. As cores da roupa só aparecem no sprite em que foram feitas (a pé,
+  montaria ou outra roupa): envie em `job`/`outfit` o visual que o personagem usa (`char.body`), não só a classe.
+* As cores entram por cima de `bodyPalette` e `headPalette`. No jogo, cor 0 é a paleta do próprio sprite: envie `-1`.
+* Um valor inválido responde 400. As áreas da roupa são calculadas com os mesmos `.pal` do client (o `grf-slim.py` já
+  os mantém).
+* O cálculo é uma cópia do plugin ([source/stylist.d](source/stylist.d)). Se o `StylistColors.h` ou o `Infer` do
+  `Stylist.cpp` mudar no rodecomp-plugins, mude aqui também.
 
 ## Hat effects
 Hat effects (e.g. _Costume Spotlight_) are drawn when their ids are passed with `--hateffect` (CLI/config) or

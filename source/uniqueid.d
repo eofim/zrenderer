@@ -78,5 +78,13 @@ private ubyte[] configToByteArray(uint jobid, immutable(Config) config, immutabl
         }
     }
 
+    // Same here: only added when set
+    if (config.stylist.length > 0)
+    {
+        import std.string : representation;
+
+        return buffer[0 .. (sz * i)] ~ nativeToLittleEndian(uint.max - 1)[] ~ config.stylist.representation;
+    }
+
     return buffer[0 .. (sz * i)];
 }

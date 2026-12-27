@@ -159,6 +159,10 @@ struct Config
     @Desc("Palette for the head sprite. Set to -1 to use the standard palette.")
     int headPalette = -1;
 
+    @Desc("Free colors of the KafraMods Stylist: the 185 bytes of char_stylist.data in hexadecimal. Applied on top of " ~
+            "the palettes above. Clothing colors only appear on the body sprite they were made for.")
+    string stylist = "";
+
     @Desc("Direction in which the head should turn. This is only applied to player sprites and only to the stand " ~
             "and sit action. Possible values are: straight, left, right or all. If 'all' is set then this direction " ~
             "system is ignored and all frames are interpreted like any other one.")

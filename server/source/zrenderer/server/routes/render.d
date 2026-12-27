@@ -4,7 +4,7 @@ import config;
 import std.datetime : seconds;
 import std.typecons : Nullable;
 import std.zip : ArchiveMember, ZipArchive;
-import validation : isJobArgValid, isCanvasArgValid, isHatEffectArgValid;
+import validation : isJobArgValid, isCanvasArgValid, isHatEffectArgValid, isStylistArgValid;
 import vibe.core.concurrency : send, receiveTimeout, OwnerTerminated;
 import vibe.core.core : runWorkerTaskH;
 import vibe.core.log : logInfo, logError;
@@ -68,6 +68,12 @@ void handleRenderRequest(HTTPServerRequest req, HTTPServerResponse res) @trusted
     if (!isHatEffectArgValid(mergedConfig.hateffect))
     {
         setErrorResponse(res, HTTPStatus.badRequest, "Invalid hateffect element");
+        return;
+    }
+
+    if (!isStylistArgValid(mergedConfig.stylist))
+    {
+        setErrorResponse(res, HTTPStatus.badRequest, "Invalid stylist element");
         return;
     }
 

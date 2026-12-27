@@ -16,6 +16,7 @@ struct RenderRequestData
     @optional Nullable!uint shield;
     @optional Nullable!int bodyPalette;
     @optional Nullable!int headPalette;
+    @optional Nullable!string stylist;
     @optional Nullable!HeadDirection headdir;
     @optional Nullable!MadogearType madogearType;
     @optional Nullable!bool enableShadow;
@@ -97,6 +98,7 @@ string toString(const scope RenderRequestData data) pure @safe
     if (!data.shield.isNull) putSingle(data.shield.get, "shield");
     if (!data.bodyPalette.isNull) putSingle(data.bodyPalette.get, "bodyPalette");
     if (!data.headPalette.isNull) putSingle(data.headPalette.get, "headPalette");
+    if (!data.stylist.isNull) putSingle(data.stylist.get, "stylist");
     if (!data.headdir.isNull) putSingle(data.headdir.get, "headdir");
     if (!data.madogearType.isNull) putSingle(data.madogearType.get, "madogearType");
     if (!data.enableShadow.isNull) putSingle(data.enableShadow.get, "enableShadow");

@@ -21,11 +21,12 @@ int main(string[] args)
         config = loadConfig!(Config, usage)(args, helpInformation, clc);
 
         import std.exception : enforce;
-        import validation : isJobArgValid, isCanvasArgValid, isHatEffectArgValid;
+        import validation : isJobArgValid, isCanvasArgValid, isHatEffectArgValid, isStylistArgValid;
 
         enforce!GetOptException(isJobArgValid(config.job), "job ids are not valid.");
         enforce!GetOptException(isCanvasArgValid(config.canvas), "canvas is not valid.");
         enforce!GetOptException(isHatEffectArgValid(config.hateffect), "too many hateffect values.");
+        enforce!GetOptException(isStylistArgValid(config.stylist), "stylist is not valid.");
     }
     catch (GetOptException e)
     {

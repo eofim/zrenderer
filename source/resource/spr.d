@@ -96,6 +96,32 @@ class SprResource : BaseResource
         return this._palette;
     }
 
+    /// How many pixels of the indexed images use each palette index. Index 0 (transparent) is not counted.
+    uint[256] paletteUsage() const
+    {
+        uint[256] usage;
+        foreach (i, const img; this._images[0])
+        {
+            ulong offset = this._imageDataOffsets[0][i];
+            const compressed = this._ver >= 0x201;
+            const ulong size = compressed ? this._buffer.peekLE!ushort(&offset) : img.width * img.height;
+
+            for (ulong j = 0; j < size; ++j)
+            {
+                const index = this._buffer[offset + j];
+                if (index != 0)
+                {
+                    ++usage[index];
+                }
+                else if (compressed)
+                {
+                    ++j; // Length of the transparent run
+                }
+            }
+        }
+        return usage;
+    }
+
     int opApply(scope int delegate(const(RawImage)) dg) const
     {
         int result = 0;

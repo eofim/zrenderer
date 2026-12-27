@@ -92,6 +92,8 @@ bool isHatEffectArgValid(const scope uint[] hateffect) pure nothrow @safe @nogc
     return hateffect.length <= MaxHatEffects;
 }
 
+public import stylist : isStylistArgValid;
+
 bool isCanvasArgValid(const scope string canvas) pure @safe
 {
     if (canvas.length == 0 || canvas == string.init)

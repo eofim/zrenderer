@@ -380,6 +380,13 @@ components:
           minimum: -1
           type: integer
           example: -1
+        stylist:
+          description: >-
+            Free colors of the KafraMods Stylist, the 185 bytes of
+            char_stylist.data in hexadecimal. Applied on top of the palettes.
+            Clothing colors only appear on the body sprite they were made for.
+          type: string
+          pattern: '^([0-9A-Fa-f]{370})?$'
         headdir:
           format: int32
           description: >-
