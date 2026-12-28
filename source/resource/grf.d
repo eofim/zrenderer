@@ -116,6 +116,14 @@ class Grf
     /// Throws: ResourceException
     ubyte[] read(string key) const
     {
+        const file = this.readPacked(key);
+        return file.realSize == 0 ? [] : inflate(file.data, file.realSize, this._path ~ ":" ~ key);
+    }
+
+    /// The file as it is stored, already decrypted
+    /// Throws: ResourceException
+    PackedFile readPacked(string key) const
+    {
         import std.exception : enforce, ErrnoException;
         import std.stdio : File;
 
@@ -125,7 +133,7 @@ class Grf
 
         if (entry.realSize == 0)
         {
-            return [];
+            return PackedFile.init;
         }
 
         ubyte[] buffer;
@@ -163,7 +171,88 @@ class Grf
             decryptHeader(buffer);
         }
 
-        return inflate(buffer[0 .. entry.packedSize], entry.realSize, name);
+        return PackedFile(buffer[0 .. entry.packedSize], entry.realSize);
+    }
+}
+
+/// A file as a zlib stream
+struct PackedFile
+{
+    const(ubyte)[] data;
+    uint realSize;
+
+    /// Throws: ResourceException
+    ubyte[] unpack() const
+    {
+        return this.realSize == 0 ? [] : inflate(this.data, this.realSize, "packed file");
+    }
+}
+
+/// Writes a new GRF (version 0x200, not encrypted)
+struct GrfWriter
+{
+    import std.stdio : File;
+
+    private File _file;
+    private ubyte[] _table;
+    private uint _count;
+    private uint[ubyte[32]] _stored; // Offset by the hash of the content
+
+    @disable this(this);
+
+    this(string path)
+    {
+        this._file = File(path, "wb");
+        this._file.rawWrite(new ubyte[HeaderSize]);
+    }
+
+    /// name is Windows-949 encoded and uses backslashes. Identical files are stored once.
+    void add(const(ubyte)[] name, const PackedFile file)
+    {
+        import std.bitmanip : nativeToLittleEndian;
+        import std.conv : to;
+        import std.digest.sha : sha256Of;
+
+        const packedSize = file.data.length.to!uint;
+        const alignedSize = (packedSize + 7) / 8 * 8;
+
+        const hash = sha256Of(file.data);
+        const stored = hash in this._stored;
+        const start = stored is null ? (this._file.tell - HeaderSize).to!uint : *stored;
+        if (stored is null)
+        {
+            this._stored[hash] = start;
+            this._file.rawWrite(file.data);
+            this._file.rawWrite(new ubyte[alignedSize - packedSize]);
+        }
+
+        this._table ~= name ~ cast(ubyte) 0;
+        this._table ~= nativeToLittleEndian(packedSize);
+        this._table ~= nativeToLittleEndian(alignedSize);
+        this._table ~= nativeToLittleEndian(file.realSize);
+        this._table ~= EntryFlag.file;
+        this._table ~= nativeToLittleEndian(start);
+        ++this._count;
+    }
+
+    void finish()
+    {
+        import std.bitmanip : nativeToLittleEndian;
+        import std.conv : to;
+        import std.string : representation;
+        import std.zlib : compress;
+
+        const tableOffset = (this._file.tell - HeaderSize).to!uint;
+        const packed = cast(const(ubyte)[]) compress(this._table);
+        this._file.rawWrite(nativeToLittleEndian(packed.length.to!uint)[]);
+        this._file.rawWrite(nativeToLittleEndian(this._table.length.to!uint)[]);
+        this._file.rawWrite(packed);
+
+        this._file.seek(0);
+        // The 15 zero bytes end the signature and tell the client that nothing is encrypted
+        this._file.rawWrite("Master of Magic".representation ~ new ubyte[15] ~ nativeToLittleEndian(tableOffset)[] ~
+                nativeToLittleEndian(0u)[] ~ nativeToLittleEndian(this._count + 7)[] ~ nativeToLittleEndian(0x200u)[]);
+        this._file.close();
     }
 }
 
@@ -439,4 +528,30 @@ unittest
     assert(text("data/몬스터/a.spr") == "korean");
     assert(!resourceExists(buildPath(base, "data/missing.txt")));
     assertThrown!ResourceException(text("data/missing.txt"));
+}
+
+unittest
+{
+    import resource.str : encodeName;
+    import resource.vfs : packResource;
+    import std.conv : to;
+    import std.file : remove, tempDir;
+    import std.path : buildPath;
+    import std.process : thisProcessID;
+
+    const path = buildPath(tempDir(), "zrenderer_writer_" ~ thisProcessID.to!string ~ ".grf");
+    scope (exit) remove(path);
+
+    auto writer = GrfWriter(path);
+    writer.add(encodeName("data/A.txt"), packResource(cast(const(ubyte)[]) "first"));
+    writer.add(encodeName("data/몬스터/empty.txt"), packResource([]));
+    writer.add(encodeName("data/b.txt"), packResource(new ubyte[5000]));
+    writer.add(encodeName("data/c.txt"), packResource(new ubyte[5000]));
+    writer.finish();
+
+    auto grf = new Grf(path);
+    assert(grf.read("data/a.txt") == cast(const(ubyte)[]) "first");
+    assert(grf.contains("data/몬스터/empty.txt") && grf.read("data/몬스터/empty.txt").length == 0);
+    assert(grf.read("data/b.txt") == new ubyte[5000] && grf.read("data/c.txt") == new ubyte[5000]);
+    assert(grf._entries["data/b.txt"].offset == grf._entries["data/c.txt"].offset);
 }

@@ -201,6 +201,53 @@ string decodeName(const(ubyte)[] raw)
     return fromWindows949(raw[0 .. end]).toUTF8.replace("\\", "/");
 }
 
+/// The opposite of decodeName, without the zero at the end. Empty if a character does not exist in Windows-949.
+ubyte[] encodeName(string name)
+{
+    ubyte[] result;
+    foreach (dchar c; name)
+    {
+        if (c < 0x80)
+        {
+            result ~= c == '/' ? '\\' : cast(ubyte) c;
+            continue;
+        }
+
+        const code = windows949Code(c);
+        if (code == 0)
+        {
+            return [];
+        }
+        result ~= [cast(ubyte)(code >> 8), cast(ubyte)(code & 255)];
+    }
+    return result;
+}
+
+/// zencoding only decodes, so the table is reversed once per thread
+ushort windows949Code(dchar c)
+{
+    import zencoding.windows949 : fromWindows949;
+
+    static ushort[wchar] codes;
+    if (codes.length == 0)
+    {
+        foreach (lead; 0x81 .. 0xFF)
+        {
+            foreach (trail; 0x41 .. 0xFF)
+            {
+                const ubyte[2] bytes = [cast(ubyte) lead, cast(ubyte) trail];
+                const decoded = fromWindows949(bytes[]);
+                if (decoded.length == 1 && decoded[0] != 0xFFFD)
+                {
+                    codes.require(decoded[0], cast(ushort)(lead << 8 | trail));
+                }
+            }
+        }
+    }
+
+    return c <= wchar.max ? codes.get(cast(wchar) c, 0) : 0;
+}
+
 version (unittest)
 {
     ubyte[] buildTestStr(uint fps, uint maxKey, string[] textures, StrKeyframe[] keys)

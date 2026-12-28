@@ -1,15 +1,29 @@
 module iteminfo;
 
+import core.memory : GC;
 import logging : LogLevel, LogDg;
 import luad.state : LuaState;
 
-/**
-  Loads the resource names (used by icons and collections) of all items.
-  Returns: Resource name by item id. Empty if systemPath does not contain an Iteminfo.
- */
-string[uint] loadItemResourceNames(string systemPath, LogDg log)
+/// An item with a view (ClassNum)
+struct ViewItem
 {
-    string[uint] names;
+    uint id;
+    uint view;
+    string[] resources;
+    string description; // As it is in the file, one line per line
+    string source; // The entry of the Iteminfo as Lua code
+}
+
+struct ItemInfo
+{
+    string[uint] resourceNames; // Used by icons and collections
+    ViewItem[] viewItems;
+}
+
+/// Empty if systemPath does not contain an Iteminfo
+ItemInfo loadItemInfo(string systemPath, LogDg log)
+{
+    ItemInfo info;
 
     auto L = new LuaState;
     L.openLibs();
@@ -18,18 +32,65 @@ string[uint] loadItemResourceNames(string systemPath, LogDg log)
         const name = identified.length > 0 ? identified : unidentified;
         if (name.length > 0)
         {
-            names[id] = decodeResourceName(name);
+            info.resourceNames[id] = decodeResourceName(name);
         }
     };
+    auto addView = delegate void(uint id, uint view, string unidentified, string identified, string description,
+            string source) {
+        string[] resources;
+        foreach (name; unidentified == identified ? [identified] : [identified, unidentified])
+        {
+            if (name.length > 0)
+            {
+                resources ~= decodeResourceName(name);
+            }
+        }
+        info.viewItems ~= ViewItem(id, view, resources, description, source);
+    };
+    // The memory of Lua is not scanned by the garbage collector. Both delegates share the same context.
+    GC.addRoot(addView.ptr);
+    scope (exit) GC.removeRoot(addView.ptr);
+    L["__zr_AddView"] = addView;
     L.doString(q"LUA
-function AddItem(id, _, unidentifiedResource, _, identifiedResource)
+local fields = { "unidentifiedDisplayName", "unidentifiedResourceName", "unidentifiedDescriptionName",
+    "identifiedDisplayName", "identifiedResourceName", "identifiedDescriptionName", "slotCount", "ClassNum",
+    "EffectID", "costume", "PackageID" }
+
+local function toCode(value)
+    if type(value) == "string" then
+        return string.format("%q", value)
+    elseif type(value) == "table" then
+        local lines = {}
+        for _, line in ipairs(value) do
+            lines[#lines + 1] = "\n\t\t\t" .. toCode(line)
+        end
+        return "{" .. table.concat(lines, ",") .. (#lines > 0 and "\n\t\t}" or "}")
+    end
+    return tostring(value)
+end
+
+function AddItem(id, _, unidentifiedResource, _, identifiedResource, _, view)
     __zr_AddItem(id, unidentifiedResource or "", identifiedResource or "")
+    view = tonumber(view) or 0
+    if view > 0 then
+        -- The Iteminfo adds the items of the global tbl, but this is only a convention
+        local item = type(tbl) == "table" and type(tbl[id]) == "table" and tbl[id] or {}
+        local code = {}
+        for _, field in ipairs(fields) do
+            if item[field] ~= nil then
+                code[#code + 1] = "\t\t" .. field .. " = " .. toCode(item[field])
+            end
+        end
+        local description = type(item.identifiedDescriptionName) == "table" and item.identifiedDescriptionName or {}
+        __zr_AddView(id, view, unidentifiedResource or "", identifiedResource or "", table.concat(description, "\n"),
+            #code > 0 and "\t[" .. id .. "] = {\n" .. table.concat(code, ",\n") .. "\n\t}," or "")
+    end
     return true, "good"
 end
 LUA");
 
     runItemInfo(L, systemPath, log);
-    return names;
+    return info;
 }
 
 /**
@@ -64,7 +125,7 @@ void runItemInfo(LuaState L, string systemPath, LogDg log)
     }
 
     // name is a module ("System.Folder.File") or a path ("System/Folder/File.lub") relative to the client
-    L["__zr_Read"] = delegate string(string name, bool isModule) {
+    auto readFile = delegate string(string name, bool isModule) {
         const path = (isModule ? name.replace(".", "/") : name).replace("\\", "/");
         foreach (extension; isModule ? [".lua", ".lub"] : [""])
         {
@@ -94,6 +155,9 @@ void runItemInfo(LuaState L, string systemPath, LogDg log)
         log(LogLevel.warning, "Iteminfo references a missing file: " ~ name);
         return "";
     };
+    GC.addRoot(readFile.ptr);
+    scope (exit) GC.removeRoot(readFile.ptr);
+    L["__zr_Read"] = readFile;
 
     try
     {
@@ -182,7 +246,7 @@ unittest
     }
 
     const system = buildPath(base, "System");
-    assert(loadItemResourceNames(system, &log).length == 0);
+    assert(loadItemInfo(system, &log).resourceNames.length == 0);
     assert(warnings == 1);
 
     write(buildPath(system, "iteminfo.lua"), `
@@ -193,19 +257,22 @@ unittest
                 for id, item in pairs(tbl) do
                     if not seen[id] then
                         seen[id] = true
-                        AddItem(id, "", item.u, "", item.i, 0, 0)
+                        AddItem(id, "", item.u, "", item.i, 0, item.ClassNum or 0)
                         AddItemIdentifiedDesc(id, "text")
                     end
                 end
             end
             return true, "good"
         end`);
-    write(buildPath(system, "Custom", "First.lua"), `tbl = { [1] = { u = "u1", i = "first" }, [2] = { u = "u2", i = "" } }`);
+    write(buildPath(system, "Custom", "First.lua"), `tbl = { [1] = { u = "u1", i = "first", ClassNum = 7,
+            identifiedDescriptionName = { "a", 'say "b"' } }, [2] = { u = "u2", i = "" } }`);
     // Windows-949 encoded name
     write(buildPath(system, "Custom", "Second.lua"), cast(const(ubyte)[]) "tbl = { [1] = { u = '', i = 'second' }, [3] = { u = '', i = '" ~
             cast(const(ubyte)[]) [0xBB, 0xA1, 0xB0, 0xA3] ~ cast(const(ubyte)[]) "' }, [4] = { u = '', i = '빨간' } }");
 
-    auto names = loadItemResourceNames(system, &log);
-    assert(names == [1u: "first", 2u: "u2", 3u: "빨간", 4u: "빨간"]);
+    auto info = loadItemInfo(system, &log);
+    assert(info.viewItems == [ViewItem(1, 7, ["first", "u1"], "a\nsay \"b\"", "\t[1] = {\n" ~
+            "\t\tidentifiedDescriptionName = {\n\t\t\t\"a\",\n\t\t\t\"say \\\"b\\\"\"\n\t\t},\n\t\tClassNum = 7\n\t},")]);
+    assert(info.resourceNames == [1u: "first", 2u: "u2", 3u: "빨간", 4u: "빨간"]);
     assert(warnings == 2);
 }

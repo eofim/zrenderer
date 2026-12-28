@@ -50,7 +50,8 @@ with tempfile.TemporaryDirectory() as root:
         ini.write("[Data]\n2=b.grf\n1=a.grf\n")
     icon = "data\\texture\\유저인터페이스\\item\\사과.bmp"
     lua = "data\\luafiles514\\lua files\\x.lub"
-    write_grf(os.path.join(game, "a.grf"), 0x200, {icon: b"novo", lua: b"1", "data\\wav\\a.wav": b"som"})
+    write_grf(os.path.join(game, "a.grf"), 0x200, {icon: b"novo", lua: b"1", "data\\wav\\a.wav": b"som",
+        "data\\wav\\npc.wav": b"miau", "data\\sprite\\npc\\gato.act": b"AC\0\1\0lixoNPC.wav\0"})
     write_grf(os.path.join(game, "b.grf"), 0x300, {
         icon.upper(): b"velho", lua: b"2", "data\\sprite\\1.act": b"igual", "data\\sprite\\2.act": b"igual"})
     original = {name: open(os.path.join(game, name), "rb").read() for name in ("a.grf", "b.grf")}
@@ -58,7 +59,9 @@ with tempfile.TemporaryDirectory() as root:
     done = run(game, os.path.join(root, "out"))
     assert done.returncode == 0, done.stderr
     client = os.path.join(root, "out", "client")
-    assert read_grf(os.path.join(client, "a.grf")) == ({icon: b"novo", lua: b"1"}, 2)
+    assert read_grf(os.path.join(client, "a.grf")) == (
+        {icon: b"novo", lua: b"1", "data\\wav\\npc.wav": b"miau",
+         "data\\sprite\\npc\\gato.act": b"AC\0\1\0lixoNPC.wav\0"}, 4)
     # O ícone repetido sai, a tabela Lua fica e os dois sprites iguais dividem o mesmo conteúdo
     assert read_grf(os.path.join(client, "b.grf")) == (
         {lua: b"2", "data\\sprite\\1.act": b"igual", "data\\sprite\\2.act": b"igual"}, 2)

@@ -237,7 +237,67 @@ paths:
       tags:
         - Admin
         - Token
+  /{kind}/grf:
+    get:
+      parameters:
+        - $ref: '#/components/parameters/SpriteKind'
+      responses:
+        '200':
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: Ok
+        '401':
+          $ref: '#/components/responses/401'
+        '404':
+          $ref: '#/components/responses/404'
+        '500':
+          $ref: '#/components/responses/500'
+      operationId: downloadGrf
+      summary: Download all sprites of a kind as a GRF
+      description: Contains the sprites and client tables. NPCs and monsters include their sounds, hats and robes the images of their items. Requires an admin token or the downloadSprites capability.
+      tags:
+        - Sprites
+  /{kind}/{id}/zip:
+    get:
+      parameters:
+        - $ref: '#/components/parameters/SpriteKind'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 117
+      responses:
+        '200':
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+          description: Ok
+        '401':
+          $ref: '#/components/responses/401'
+        '404':
+          $ref: '#/components/responses/404'
+        '500':
+          $ref: '#/components/responses/500'
+      operationId: downloadZip
+      summary: Download the sprites of one id as a zip
+      description: Contains the files, the lines for the client tables and instructions. Requires an admin token or the downloadSprites capability.
+      tags:
+        - Sprites
 components:
+  parameters:
+    SpriteKind:
+      name: kind
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [npc, monster, hat, robe]
   schemas:
     GenericResponse:
       required:
@@ -456,6 +516,10 @@ components:
           description: Can use the endpoint to retrieve health status.
           type: boolean
           example: true
+        downloadSprites:
+          description: Can use the endpoints to download the sprites of the client.
+          type: boolean
+          example: false
     TokenProperties:
       type: object
       description: Contains a list of properties that this token has.

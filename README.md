@@ -117,6 +117,8 @@ Todas as opções estão em [zrenderer.example.conf](zrenderer.example.conf).
 | `GET /status/icon/job1.tga` | Ícone do status (`icon` do `statuses.json`) |
 | `GET /map/minimap/prontera` | Minimapa do mapa |
 | `POST /render` | Desenha personagem ou monstro. **Precisa do token** |
+| `GET /npc/grf`, `/monster/grf`, `/hat/grf`, `/robe/grf` | GRF com todos os sprites do tipo. **Precisa do token com `downloadSprites`** |
+| `GET /npc/117/zip`, `/monster/1002/zip`, `/hat/5/zip`, `/robe/1/zip` | Zip de um só, com instruções. **Precisa do token com `downloadSprites`** |
 
 As imagens saem em PNG. Quando o client não tem a imagem, a resposta é 404. O `/render` responde 204 quando não há nada
 para desenhar.
@@ -142,6 +144,31 @@ No site do Kafraverse, o endereço vai no `.env`:
 ```
 RENDER_API_URL="http://127.0.0.1:11011/render?downloadimage&accesstoken=TOKEN"
 ```
+
+### Baixar NPCs, monstros, chapéus e capas
+| Tipo | ID | Tabelas dentro do GRF |
+|------|----|-----------------------|
+| `npc`, `monster` | O do `npcidentity.lub` | `npcidentity`, `jobidentity`, `jobname`, `shadowtable` |
+| `hat` | O do `accessoryid.lub` (`ClassNum` do iteminfo) | `accessoryid`, `accname` |
+| `robe` | O do `spriterobeid.lub` (`ClassNum` do iteminfo) | `spriterobeid`, `spriterobename` |
+
+Só entra o que tem sprite no client. Modelos 3D ficam de fora. Chapéus e capas levam também o ícone, a collection e o
+sprite no chão dos itens que usam aquele visual, e o zip traz as entradas prontas do iteminfo. O GRF não tem o iteminfo,
+que fica na pasta `System`. O iteminfo não diz se um item é chapéu ou capa: isso vem da descrição (`Equipa em: Topo`) e,
+sem ela, da faixa oficial de IDs.
+
+* **Todos:** `http://127.0.0.1:11011/monster/grf?accesstoken=TOKEN`. Coloque o arquivo na pasta do client e no topo do
+  `DATA.INI`. As tabelas vão inteiras e **substituem as do client que o receber**. Em um client diferente do seu, prefira
+  o zip. O arquivo é gerado no primeiro pedido depois de iniciar o servidor e fica na pasta `outdir`.
+* **Um só:** `http://127.0.0.1:11011/monster/1002/zip?accesstoken=TOKEN`. Traz a pasta `data`, as linhas de cada `.lub` e
+  um `LEIA-ME.txt` com o passo a passo. As pastas têm nomes como `¸ó½ºÅÍ` porque é assim que o jogo as procura em um
+  Windows que não é coreano.
+
+O token de administrador já pode baixar. Para liberar outro, pare o servidor e acrescente `,downloadSprites` no fim da
+linha do token no `accesstokens.conf`. Quem tem essa permissão baixa tudo, inclusive o que é exclusivo do seu servidor.
+
+Os sons de NPCs e monstros só vão junto se o client do servidor os tiver. Se você usa GRFs reduzidos, gere de novo com o
+`grf-slim.py`.
 
 ### Exportar os textos para JSON
 Gera habilidades, itens, status, classes, missões, mapas e outros em `output/json`. No Ubuntu, a partir da pasta do
@@ -337,6 +364,15 @@ does (including files it loads and compiled files) and read once at startup. The
 | `GET /status/icon/job1.tga` | Status icon by file name (`icon` in `statuses.json`) as PNG |
 
 These routes do not require an access token.
+
+### Sprite downloads
+| Route | Returns |
+|-------|---------|
+| `GET /npc/grf`, `/monster/grf`, `/hat/grf`, `/robe/grf` | GRF with all sprites of that kind and their client tables. NPCs and monsters include their sounds, hats and robes the icon, collection image and drop sprite of their items |
+| `GET /npc/117/zip`, `/monster/1002/zip`, `/hat/5/zip`, `/robe/1/zip` | Zip with the files of one id, the lines for the tables and instructions (Portuguese) |
+
+These require an admin token or a token with the `downloadSprites` capability. Folders in the zip are named like a
+non-Korean Windows shows them (`¸ó½ºÅÍ`), which is where the game looks for them.
 
 ### Smaller GRFs for the server
 `python scripts/grf-slim.py "F:\Ragnarok 2026" D:\out` (Python 3, no packages) reads the GRFs listed in the `DATA.INI` of the client

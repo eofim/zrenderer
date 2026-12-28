@@ -86,7 +86,7 @@ private LuaState createExportState()
 {
     import iteminfo : decodeResourceName;
     import std.json : JSONOptions, JSONValue;
-    import zrenderer.dataexport.text : decodeText;
+    import clienttext : decodeText;
 
     auto L = new LuaState;
     L.openLibs();

@@ -1,4 +1,4 @@
-module zrenderer.dataexport.text;
+module clienttext;
 
 /**
   Converts a text of the client to UTF-8. The files of a client are a mix of UTF-8, Windows-1252 (Portuguese,

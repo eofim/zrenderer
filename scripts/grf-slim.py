@@ -29,6 +29,7 @@ KEEP = tuple(
     )
 )
 KEEP_FILES = ("data\\resnametable.txt",)
+WITH_SOUND = ("data\\sprite\\npc\\", "data\\sprite\\몬스터\\")
 # O zrenderer junta as tabelas Lua de todos os GRFs, então as versões repetidas também ficam.
 MERGED = "data\\luafiles514\\"
 
@@ -62,14 +63,32 @@ def read_table(file):
         position = end + 1 + entry.size
 
 
-def slim(source, target, seen):
+def sprite_sounds(sources):
+    """Sons citados nos .act de NPCs e monstros, que vão junto quando eles são baixados."""
+    sounds, done = set(), set()
+    for source in sources:
+        with open(source, "rb") as file:
+            for name, packed, _, _, flags, start in list(read_table(file)):
+                key = name.decode("cp949", "surrogateescape").replace("/", "\\").lower()
+                if flags != 1 or key in done or not (key.startswith(WITH_SOUND) and key.endswith(".act")):
+                    continue
+                done.add(key)
+                file.seek(start)
+                for match in re.findall(rb"[^\0]+\.wav", zlib.decompress(read_exact(file, packed)), re.IGNORECASE):
+                    sound = match.decode("cp949", "surrogateescape").replace("/", "\\").lower()
+                    # Pode haver lixo antes do nome. Os nomes a mais não existem no client e não mudam nada.
+                    sounds.update("data\\wav\\" + sound[i:] for i in range(len(sound)))
+    return sounds
+
+
+def slim(source, target, seen, sounds):
     """Copia as entradas usadas sem recomprimir e guarda uma vez só as de conteúdo igual."""
     entries = []
     with open(source, "rb") as file, open(target, "wb") as out:
         for entry in read_table(file):
             # surrogateescape: nomes que não são CP949 válido continuam diferentes entre si
             key = entry[0].decode("cp949", "surrogateescape").replace("/", "\\").lower()
-            if not entry[4] & 1 or not (key.startswith(KEEP) or key in KEEP_FILES):
+            if not entry[4] & 1 or not (key.startswith(KEEP) or key in KEEP_FILES or key in sounds):
                 continue
             # O primeiro GRF que tem o arquivo vence, como no jogo.
             if key in seen and not key.startswith(MERGED):
@@ -126,10 +145,11 @@ def main():
     os.makedirs(output, exist_ok=True)
     targets = [os.path.join(output, os.path.basename(name)) for name in grfs]
     seen, before, after = set(), 0, 0
+    sounds = sprite_sounds([os.path.join(client, name) for name in grfs])
     try:
         for name, target in zip(grfs, targets):
             source = os.path.join(client, name)
-            count = slim(source, target + ".part", seen)
+            count = slim(source, target + ".part", seen, sounds)
             old, new = os.path.getsize(source), os.path.getsize(target + ".part")
             before, after = before + old, after + new
             print(f"{name:<26}{old / 2**20:>7.0f} MB -> {new / 2**20:>5.0f} MB  {count} arquivos", flush=True)

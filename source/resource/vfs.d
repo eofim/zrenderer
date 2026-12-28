@@ -1,7 +1,7 @@
 module resource.vfs;
 
 import resource.base : ResourceException;
-import resource.grf : Grf, grfKey;
+import resource.grf : Grf, PackedFile, grfKey;
 
 // Shared by all render workers. Written once in mountGrfs, read only afterwards.
 private __gshared Grf[] mountedGrfs;
@@ -108,6 +108,22 @@ ubyte[] readResource(string path, size_t rank)
     {
         throw new ResourceException(err.msg ~ (mountedGrfs.length > 0 ? " (also not found in the GRFs)" : ""));
     }
+}
+
+/// Like readResource, but without decompressing what is already compressed in a GRF
+/// Throws: ResourceException
+PackedFile readPackedResource(string path)
+{
+    const ranks = ranksOf(path);
+    return ranks.length > 0 && ranks[0] > 0 ? mountedGrfs[ranks[0] - 1].readPacked(keyOf(path)) : packResource(readResource(path));
+}
+
+PackedFile packResource(const(ubyte)[] data)
+{
+    import std.conv : to;
+    import std.zlib : compress;
+
+    return PackedFile(compress(data), data.length.to!uint);
 }
 
 /// Files below directory that are inside of the GRFs, relative to it

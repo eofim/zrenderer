@@ -83,12 +83,17 @@ int main(string[] args)
         return 1;
     }
 
-    import iteminfo : loadItemResourceNames;
+    import iteminfo : loadItemInfo;
     import vibe.core.log : logWarn;
 
-    itemResourceNames = loadItemResourceNames(config.systempath, (_, msg) => logWarn("%s", msg));
+    auto items = loadItemInfo(config.systempath, (_, msg) => logWarn("%s", msg));
+    itemResourceNames = items.resourceNames;
 
     minimapAliases = loadMinimapAliases(config.resourcepath);
+
+    import spriteexport : Kind, loadEntries;
+
+    exportEntries = loadEntries(config.resourcepath, items.viewItems, (_, msg) => logWarn("%s", msg));
 
     import zrenderer.server.downloads : DownloadManager, downloadManager;
 
@@ -108,6 +113,11 @@ int main(string[] args)
     router.get("/skill/icon/:name", &handleSkillIcon);
     router.get("/status/icon/:name", &handleStatusIcon);
     router.get("/map/minimap/:name", &handleMinimap);
+    static foreach (kind; __traits(allMembers, Kind))
+    {
+        router.get("/" ~ kind ~ "/grf", &handleExportGrf!(__traits(getMember, Kind, kind)));
+        router.get("/" ~ kind ~ "/:id/zip", &handleExportZip!(__traits(getMember, Kind, kind)));
+    }
     router.get("/token/info", &getAccessTokenInfo);
     router.get("/admin/tokens", &getAccessTokens);
     router.post("/admin/tokens", &newAccessToken);
@@ -125,6 +135,11 @@ int main(string[] args)
         router.corsOptionsRoute!("/skill/icon/:name", "GET");
         router.corsOptionsRoute!("/status/icon/:name", "GET");
         router.corsOptionsRoute!("/map/minimap/:name", "GET");
+        static foreach (kind; __traits(allMembers, Kind))
+        {
+            router.corsOptionsRoute!("/" ~ kind ~ "/grf", "GET");
+            router.corsOptionsRoute!("/" ~ kind ~ "/:id/zip", "GET");
+        }
         router.corsOptionsRoute!("/token/info", "GET");
         router.corsOptionsRoute!("/admin/tokens", "GET, POST");
         router.corsOptionsRoute!("/admin/tokens/:id", "POST, DELETE");

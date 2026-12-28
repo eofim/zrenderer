@@ -477,6 +477,8 @@ private uint fromHsl(Hsl color) pure nothrow @safe @nogc
 /// FNV-1a over the Windows-949 bytes of the path with \ as separator and lower case ASCII letters
 private uint resourceHash(string path)
 {
+    import resource.str : windows949Code;
+
     uint hash = 2_166_136_261;
 
     void add(ubyte value)
@@ -499,31 +501,6 @@ private uint resourceHash(string path)
     }
 
     return hash;
-}
-
-/// zencoding only decodes, so the table is reversed once per thread
-private ushort windows949Code(dchar c)
-{
-    import zencoding.windows949 : fromWindows949;
-
-    static ushort[wchar] codes;
-    if (codes.length == 0)
-    {
-        foreach (lead; 0x81 .. 0xFF)
-        {
-            foreach (trail; 0x41 .. 0xFF)
-            {
-                const ubyte[2] bytes = [cast(ubyte) lead, cast(ubyte) trail];
-                const decoded = fromWindows949(bytes[]);
-                if (decoded.length == 1 && decoded[0] != 0xFFFD)
-                {
-                    codes.require(decoded[0], cast(ushort)(lead << 8 | trail));
-                }
-            }
-        }
-    }
-
-    return c <= wchar.max ? codes.get(cast(wchar) c, 0) : 0;
 }
 
 unittest

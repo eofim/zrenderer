@@ -5,6 +5,7 @@ public import zrenderer.server.routes.render;
 public import zrenderer.server.routes.token;
 public import zrenderer.server.routes.download;
 public import zrenderer.server.routes.itemicon;
+public import zrenderer.server.routes.export_;
 
 import std.typecons : Nullable;
 import vibe.data.json;

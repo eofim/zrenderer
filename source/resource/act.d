@@ -97,6 +97,12 @@ class ActResource : BaseResource
         return this._events.length;
     }
 
+    /// Sound files (Windows-949 encoded) and markers like "atk"
+    const(string)[] events() const pure nothrow @safe @nogc
+    {
+        return this._events;
+    }
+
     ulong numberOfFrames(uint action) const pure nothrow @safe @nogc
     {
         if (action >= this.numberOfActions)
