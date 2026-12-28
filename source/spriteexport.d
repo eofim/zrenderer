@@ -150,18 +150,17 @@ private string[] itemFiles(string resourcePath, const ViewItem item)
     import std.path : buildPath;
     import std.uni : toLower;
 
-    string[] files;
-    foreach (resource; item.resources)
+    const name = item.resource.toLower;
+    if (name.length == 0)
     {
-        const name = resource.toLower;
-        files ~= [
-            "data/texture/유저인터페이스/item/" ~ name ~ ".bmp",
-            "data/texture/유저인터페이스/collection/" ~ name ~ ".bmp",
-            "data/sprite/아이템/" ~ name ~ ".spr",
-            "data/sprite/아이템/" ~ name ~ ".act"
-        ].filter!(file => resourceExists(buildPath(resourcePath, file))).array;
+        return [];
     }
-    return files;
+    return [
+        "data/texture/유저인터페이스/item/" ~ name ~ ".bmp",
+        "data/texture/유저인터페이스/collection/" ~ name ~ ".bmp",
+        "data/sprite/아이템/" ~ name ~ ".spr",
+        "data/sprite/아이템/" ~ name ~ ".act"
+    ].filter!(file => resourceExists(buildPath(resourcePath, file))).array;
 }
 
 private struct Row
@@ -602,7 +601,9 @@ Se o ID já for de outro, use um ID livre no lugar do %1$d.
 4. USO
 `, entry.id, entry.constant, titles[kind], entry.lines.map!(line =>
             "lub/" ~ line.table ~ ".txt -> " ~ line.file ~ ".lub, tabela " ~ line.table).join("\n"), entry.lines[0].table) ~
-        format(usage[kind], entry.id, entry.items.length > 0 ? entry.items.map!(item => item.id.to!string).join(", ") : "nenhum no iteminfo") ~ "\n";
+        (kind == Kind.hat || kind == Kind.robe ? format(usage[kind], entry.id, entry.items.length > 0
+                ? entry.items.map!(item => item.id.to!string).join(", ") : "nenhum no iteminfo")
+            : format(usage[kind], entry.id)) ~ "\n";
 }
 
 unittest
@@ -642,15 +643,22 @@ unittest
     const v = rows.find!(row => row.constant == "ROBE_V")[0];
     assert(v.names == ["v"] && !v.lines.canFind!(line => line.table == "RobeTopLayer"));
 
+    foreach (kind; [Kind.npc, Kind.monster, Kind.hat, Kind.robe])
+    {
+        const text = instructions(kind, ExportEntry(117, "JT_A", null, npc.lines.dup, [ViewItem(5001)]));
+        assert(text.canFind("117 - JT_A") && !text.canFind("%"));
+        assert(text.canFind("5001") == (kind == Kind.hat || kind == Kind.robe));
+    }
+
     Kind kind;
-    assert(kindOf(ViewItem(1, 5, null, "^000088Tipo:^000000 Visual\n^000088Equipa em:^000000 Topo e Meio"), kind) && kind == Kind.hat);
+    assert(kindOf(ViewItem(1, 5, "", "^000088Tipo:^000000 Visual\n^000088Equipa em:^000000 Topo e Meio"), kind) && kind == Kind.hat);
     // Windows-1252: Tipo: Equip. para Cabeça
-    assert(kindOf(ViewItem(1, 5, null, "Tipo: Equip. para Cabe\xE7a"), kind) && kind == Kind.hat);
-    assert(kindOf(ViewItem(5001, 5, null, "Tipo: Capa"), kind) && kind == Kind.robe);
-    assert(kindOf(ViewItem(1, 5, null, "위치 : 걸칠것"), kind) && kind == Kind.robe);
+    assert(kindOf(ViewItem(1, 5, "", "Tipo: Equip. para Cabe\xE7a"), kind) && kind == Kind.hat);
+    assert(kindOf(ViewItem(5001, 5, "", "Tipo: Capa"), kind) && kind == Kind.robe);
+    assert(kindOf(ViewItem(1, 5, "", "위치 : 걸칠것"), kind) && kind == Kind.robe);
     assert(kindOf(ViewItem(20_503, 13), kind) && kind == Kind.robe);
     assert(kindOf(ViewItem(5001, 1), kind) && kind == Kind.hat);
-    assert(!kindOf(ViewItem(1201, 1, null, "Tipo: Adaga"), kind));
+    assert(!kindOf(ViewItem(1201, 1, "", "Tipo: Adaga"), kind));
 
     import resource.str : encodeName;
 

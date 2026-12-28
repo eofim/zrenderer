@@ -9,7 +9,7 @@ struct ViewItem
 {
     uint id;
     uint view;
-    string[] resources;
+    string resource;
     string description; // As it is in the file, one line per line
     string source; // The entry of the Iteminfo as Lua code
 }
@@ -37,15 +37,9 @@ ItemInfo loadItemInfo(string systemPath, LogDg log)
     };
     auto addView = delegate void(uint id, uint view, string unidentified, string identified, string description,
             string source) {
-        string[] resources;
-        foreach (name; unidentified == identified ? [identified] : [identified, unidentified])
-        {
-            if (name.length > 0)
-            {
-                resources ~= decodeResourceName(name);
-            }
-        }
-        info.viewItems ~= ViewItem(id, view, resources, description, source);
+        // The unidentified one is a generic image that every client has
+        const name = identified.length > 0 ? identified : unidentified;
+        info.viewItems ~= ViewItem(id, view, decodeResourceName(name), description, source);
     };
     // The memory of Lua is not scanned by the garbage collector. Both delegates share the same context.
     GC.addRoot(addView.ptr);
@@ -271,7 +265,7 @@ unittest
             cast(const(ubyte)[]) [0xBB, 0xA1, 0xB0, 0xA3] ~ cast(const(ubyte)[]) "' }, [4] = { u = '', i = '빨간' } }");
 
     auto info = loadItemInfo(system, &log);
-    assert(info.viewItems == [ViewItem(1, 7, ["first", "u1"], "a\nsay \"b\"", "\t[1] = {\n" ~
+    assert(info.viewItems == [ViewItem(1, 7, "first", "a\nsay \"b\"", "\t[1] = {\n" ~
             "\t\tidentifiedDescriptionName = {\n\t\t\t\"a\",\n\t\t\t\"say \\\"b\\\"\"\n\t\t},\n\t\tClassNum = 7\n\t},")]);
     assert(info.resourceNames == [1u: "first", 2u: "u2", 3u: "빨간", 4u: "빨간"]);
     assert(warnings == 2);
