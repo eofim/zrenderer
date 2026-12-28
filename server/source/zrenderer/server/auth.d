@@ -27,6 +27,7 @@ struct Capabilities
     bool modifyAccessTokens;
     bool readAccessTokens;
     bool readHealth;
+    bool downloadSprites;
 }
 
 struct Properties
@@ -343,80 +344,58 @@ string generateToken() nothrow @safe
 
 private void setPropertyOnAccessToken(const long lineNumber, const scope char[] prop, ref AccessToken token) @safe
 {
-    import std.algorithm.iteration : splitter;
-    import std.range : take;
-    import std.array : array;
+    import std.algorithm.searching : findSplit;
+    import std.conv : to, ConvException;
 
-    alias setPropertyFunc = void delegate(const scope char[] value) @safe;
-    alias setCapabilityFunc = void delegate() @safe;
+    const keyvalue = prop.findSplit("=");
+    const key = keyvalue[0];
 
-    setCapabilityFunc[string] availableCapabilities;
-    setPropertyFunc[string] availableProperties;
-
-    foreach (memberName; __traits(allMembers, Capabilities))
+    if (!keyvalue)
     {
-        availableCapabilities[memberName] = () @safe {
-            __traits(getMember, token.capabilities, memberName) = true;
-        };
-    }
-
-    foreach (memberName; __traits(allMembers, Properties))
-    {
-        alias Type = typeof(__traits(getMember, token.properties, memberName));
-        availableProperties[memberName] = (const scope char[] value) @safe {
-            import std.conv : to;
-
-            __traits(getMember, token.properties, memberName) = value.to!Type;
-        };
-    }
-
-    auto keyvalue = prop.splitter('=').take(2).array;
-
-    if (keyvalue.length == 1)
-    {
-        const key = keyvalue[0];
         if (key == "admin")
         {
             token.isAdmin = true;
+            return;
         }
-        else
+        static foreach (memberName; __traits(allMembers, Capabilities))
         {
-            auto setFunc = key in availableCapabilities;
-            if (setFunc !is null)
+            if (key == memberName)
             {
-                (*setFunc)();
-            }
-            else
-            {
-                logWarn("AccessToken (line:%d): Unknown capability found: %s", lineNumber, key);
+                __traits(getMember, token.capabilities, memberName) = true;
+                return;
             }
         }
+        logWarn("AccessToken (line:%d): Unknown capability found: %s", lineNumber, key);
+        return;
     }
-    else
+
+    const value = keyvalue[2];
+    try
     {
-        const key = keyvalue[0];
-        const value = keyvalue[1];
-        auto setFunc = key in availableProperties;
-
-        if (setFunc !is null)
+        static foreach (memberName; __traits(allMembers, Properties))
         {
-            import std.conv : ConvException;
-
-            try
+            if (key == memberName)
             {
-                (*setFunc)(value);
-            }
-            catch (ConvException err)
-            {
-                logWarn("AccessToken (line:%d): Invalid property value: Property: %s, Value: %s",
-                        lineNumber, key, value);
+                __traits(getMember, token.properties, memberName) =
+                    value.to!(typeof(__traits(getMember, token.properties, memberName)));
+                return;
             }
         }
-        else
-        {
-            logWarn("AccessToken (line:%d): Unknown property: %s", lineNumber, key);
-        }
+        logWarn("AccessToken (line:%d): Unknown property: %s", lineNumber, key);
     }
+    catch (ConvException err)
+    {
+        logWarn("AccessToken (line:%d): Invalid property value: Property: %s, Value: %s", lineNumber, key, value);
+    }
+}
+
+unittest
+{
+    char[] line = "2,abcdefghijklmnopqrstuvwxyz012345,site,downloadSprites,maxJobIdsPerRequest=5,unknown,maxRequestsPerHour=x".dup;
+    const token = parseAccessTokenLine(Tuple!(ulong, "index", char[], "value")(0, line));
+    assert(token.isValid && !token.isAdmin);
+    assert(token.capabilities.downloadSprites && !token.capabilities.readHealth);
+    assert(token.properties.maxJobIdsPerRequest == 5 && token.properties.maxRequestsPerHour == -1);
 }
 
 string serializeAccessToken(const scope AccessToken accessToken) @safe
