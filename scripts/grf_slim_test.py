@@ -16,7 +16,7 @@ spec.loader.exec_module(grf_slim)
 def write_grf(path, version, files):
     body, table = b"", b""
     for name, text in files.items():
-        data = zlib.compress(text)
+        data = zlib.compress(text, 0 if name.endswith("2.act") else 9)  # O mesmo conteúdo com outro tamanho
         table += name.encode("cp949") + b"\0" + grf_slim.ENTRY[version].pack(len(data), len(data), len(text), 1, len(body))
         body += data
     packed = zlib.compress(table)

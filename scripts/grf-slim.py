@@ -105,12 +105,16 @@ def slim(source, target, seen, sounds):
         for name, packed, aligned, real, flags, start in sorted(entries, key=lambda entry: entry[5]):
             file.seek(start)
             data = read_exact(file, aligned)
-            # Entradas cifradas dependem do nome do arquivo e não são comparadas
-            content = (hashlib.sha256(data).digest(), packed, real) if flags == 1 else object()
+            content = (flags, hashlib.sha256(data).digest())  # As cifradas só são iguais se os bytes forem
+            if flags == 1:
+                try:
+                    content = hashlib.sha256(zlib.decompress(data[:packed])).digest()
+                except zlib.error:
+                    pass  # Há clients oficiais com arquivos corrompidos
             if content not in stored:
-                stored[content] = out.tell() - 46
+                stored[content] = packed, aligned, real, flags, out.tell() - 46
                 out.write(data)
-            table.append(name + b"\0" + ENTRY[0x200].pack(packed, aligned, real, flags, stored[content]))
+            table.append(name + b"\0" + ENTRY[0x200].pack(*stored[content]))
 
         end = out.tell()
         table = b"".join(table)

@@ -32,7 +32,10 @@ function main()
     dofile("System/%s")
     local ok, message = main()
     personal = false
-    dofile("System/Iteminfo_oficiais.lua")
+    -- Os oficiais são lidos da pasta deles
+    local run = dofile
+    dofile = function(name) return run("../client/" .. name) end
+    dofile("System/Iteminfo.lua")
     main()
     return ok, message
 end
@@ -111,8 +114,10 @@ def build(slim, client, target, official):
 
         # Só vale um resnametable.txt: o oficial com o pessoal por cima
         tables = []
-        with open(os.path.join(target, "data", "resnametable.txt"), "rb") as file:
-            tables.append(file.read())
+        path, packed, _, _, _, start = theirs[RESOURCE_NAMES]
+        with open(path, "rb") as file:
+            file.seek(start)
+            tables.append(zlib.decompress(slim.read_exact(file, packed)))
         if RESOURCE_NAMES in files:
             with open(files.pop(RESOURCE_NAMES), "rb") as file:
                 tables.append(file.read())
@@ -145,17 +150,6 @@ def build(slim, client, target, official):
         if os.path.exists(loose):
             os.remove(loose)
 
-    def minimaps():
-        for folder, _, found in os.walk(os.path.join(target, "data", "texture")):
-            for name in found:
-                path = os.path.join(folder, name)
-                with open(path, "rb") as file:
-                    yield os.path.relpath(path, target).replace(os.sep, "\\"), file.read()
-
-    # Na pasta data eles viriam antes dos arquivos pessoais
-    slim.write_grf(os.path.join(output, "minimapas.grf"), minimaps())
-    grfs.append(f"{FOLDER}/minimapas.grf")
-
     if os.path.isdir(system):
         shutil.rmtree(system)
     slim.copy_system(os.path.join(client, "System"), system)
@@ -163,8 +157,6 @@ def build(slim, client, target, official):
     main = next(found[name] for name in ITEMINFOS if name in found)
     renamed = "Iteminfo_pessoal" + os.path.splitext(main)[1]
     os.replace(os.path.join(system, main), os.path.join(system, renamed))
-    shutil.copytree(os.path.join(target, "client", "System", "Oficiais"), os.path.join(system, "Oficiais"), dirs_exist_ok=True)
-    shutil.copyfile(os.path.join(target, "client", "System", "Iteminfo.lua"), os.path.join(system, "Iteminfo_oficiais.lua"))
     with open(os.path.join(system, "Iteminfo.lua"), "w", encoding="utf-8", newline="\n") as file:
         file.write(ITEMINFO % renamed)
 

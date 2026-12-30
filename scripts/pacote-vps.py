@@ -15,7 +15,7 @@ import tarfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLDER = "zrenderer-oficiais"
 # Tudo que está na pasta gerada e vai para o Ubuntu. O accesstokens.conf e as imagens prontas ficam de fora.
-GENERATED = ("client", "data", "zrenderer.oficiais.conf", "ragna.sqlite")
+GENERATED = ("client", "zrenderer.oficiais.conf", "ragna.sqlite")
 PERSONAL = ("client-pessoal", "zrenderer.pessoal.conf")  # Só com "pessoal" no servidores.json
 
 

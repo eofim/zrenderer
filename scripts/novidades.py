@@ -33,6 +33,7 @@ RESOURCE_NAMES = "data\\resnametable.txt"
 # IDs que nenhum client usa, para o zrenderer desenhar as versões. O NPC precisa ficar na faixa dos NPCs
 VARIANT_IDS = {"npc": (19000, 19998), "monster": (900000, 909999), "hat": (910000, 919999), "robe": (920000, 929999)}
 VARIANT_GRF = "client/variantes.grf"
+MINIMAP_GRF = "client/minimapas.grf"
 MINIMAPS = "data\\texture\\유저인터페이스\\map\\"
 
 SCHEMA = """
@@ -607,7 +608,7 @@ def draw_gat(data):
 
 
 def write_minimaps(servers, target):
-    """Completa os minimapas fora dos GRFs. O client dá a um mapa a imagem de outro pelo resnametable.txt, e cada servidor
+    """Completa os minimapas em um GRF próprio, que vem antes dos outros. O client dá a um mapa a imagem de outro pelo resnametable.txt, e cada servidor
     tem o seu: aqui eles viram um só. O mapa que continua sem imagem, ou com uma em branco, é desenhado do .gat."""
     slim, files, aliases = load_slim(), {}, {}
     for server in servers:
@@ -632,9 +633,9 @@ def write_minimaps(servers, target):
     def find(key):
         return next((name for name in (key, *aliases.get(key, ())) if name in files), None)
 
-    folder = os.path.join(target, "data", *MINIMAPS.split("\\")[1:-1])
+    folder = os.path.join(target, "minimapas")  # Guarda os desenhos para a próxima vez
     os.makedirs(folder, exist_ok=True)
-    lines, blank, drawn = [], {}, 0
+    lines, blank, drawn = [], {}, []
     for name in sorted(key[5:-4] for key in files if key.endswith(".rsw")):
         image, ground = find(f"{MINIMAPS}{name}.bmp"), find(f"data\\{name}.gat")
         if image and image not in blank:
@@ -650,10 +651,18 @@ def write_minimaps(servers, target):
             if not os.path.exists(output) and (drawing := draw_gat(read(ground))):
                 with open(output, "wb") as file:
                     file.write(drawing)
-            drawn += os.path.exists(output)
-    with open(os.path.join(target, "data", "resnametable.txt"), "w", encoding="cp949", errors="ignore", newline="\n") as file:
-        file.write("\n".join(lines) + "\n")
-    print(f"Minimapas: {len(lines)} de outro mapa, {drawn} desenhados do .gat")
+            if os.path.exists(output):
+                drawn.append(name)
+
+    def content():
+        yield RESOURCE_NAMES, ("\n".join(lines) + "\n").encode("cp949", "ignore")
+        for name in drawn:
+            with open(os.path.join(folder, name + ".bmp"), "rb") as file:
+                yield f"{MINIMAPS}{name}.bmp", file.read()
+
+    os.makedirs(os.path.join(target, "client"), exist_ok=True)
+    slim.write_grf(os.path.join(target, MINIMAP_GRF), content())
+    print(f"Minimapas: {len(lines)} de outro mapa, {len(drawn)} desenhados do .gat")
 
 
 def render_client(servers, target, personal=None):
@@ -673,11 +682,16 @@ def render_client(servers, target, personal=None):
         os.replace(output + ".part", output)
         names.append("client/" + name)
         print(f"{name:<16}{os.path.getsize(output) / 2**20:>7.0f} MB  {count} arquivos", flush=True)
-    names.append(VARIANT_GRF)
+    names = [MINIMAP_GRF, *names, VARIANT_GRF]
     write_system(client, servers)
     write_minimaps(servers, target)
     # O servidor procura esta pasta onde é iniciado
     shutil.copytree(os.path.join(ROOT, "resolver_data"), os.path.join(target, "resolver_data"), dirs_exist_ok=True)
+    if os.name == "nt":
+        for name in ("zrenderer-server.exe", "libcrypto-1_1-x64.dll", "libssl-1_1-x64.dll"):
+            shutil.copy2(os.path.join(ROOT, "bin", name), target)
+        with open(os.path.join(target, "ligar.bat"), "w", newline="\r\n") as file:
+            file.write('@echo off\ncd /d "%~dp0"\nzrenderer-server.exe --config=zrenderer.oficiais.conf\npause\n')
     with open(os.path.join(target, "zrenderer.oficiais.conf"), "w", encoding="utf-8", newline="\n") as file:
         file.write("; Gerado pelo scripts/novidades.py\ngrf=" + ",".join(names) + "\noutdir=output-oficiais\n"
                    "enableUniqueFilenames=true\nreturnExistingFiles=true\n\n[server]\nhosts=127.0.0.1\nport=11012\n"

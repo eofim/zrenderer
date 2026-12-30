@@ -41,12 +41,9 @@ with tempfile.TemporaryDirectory() as root:
         (SPRITE + "solto.spr", b"do grf"), (SPRITE + "igual.spr", b"igual"), (SPRITE + "outro.spr", b"meu"),
         ("data\\resnametable.txt", b"meu#nome#"), ("data\\luafiles514\\a.lub", b"igual")])
 
-    save(target, "client", "System", "Iteminfo.lua", text=b"oficial")
-    save(target, "client", "System", "Oficiais", "kro", "a.lub")
-    save(target, "data", "resnametable.txt", text=b"oficial#nome#")
-    save(target, "data", "texture", "mapa.bmp", text=b"mapa")
+    os.makedirs(os.path.join(target, "client"))
     slim.write_grf(os.path.join(target, "client", "kro-0.grf"), [
-        (SPRITE + "igual.spr", b"igual"), (SPRITE + "outro.spr", b"oficial"), ("data\\luafiles514\\a.lub", b"igual")])
+        ("data\\resnametable.txt", b"oficial#nome#"), (SPRITE + "igual.spr", b"igual"), (SPRITE + "outro.spr", b"oficial"), ("data\\luafiles514\\a.lub", b"igual")])
 
     pessoal.build(slim, game, target, ["client/kro-0.grf"])
     output = os.path.join(target, "client-pessoal")
@@ -55,11 +52,10 @@ with tempfile.TemporaryDirectory() as root:
         "data\\resnametable.txt": b"oficial#nome#\r\nmeu#nome#", SPRITE + "solto.spr": b"solto"}
     # Só sai o que é igual ao oficial, menos as tabelas Lua, que são juntadas
     assert read(os.path.join(output, "meu.grf")) == {SPRITE + "outro.spr": b"meu", "data\\luafiles514\\a.lub": b"igual"}
-    assert read(os.path.join(output, "minimapas.grf")) == {"data\\texture\\mapa.bmp": b"mapa"}
     assert sorted(os.listdir(os.path.join(output, "System"))) == [
-        "Iteminfo.lua", "Iteminfo_oficiais.lua", "Iteminfo_pessoal.lub", "Oficiais"]
+        "Iteminfo.lua", "Iteminfo_pessoal.lub"]
     with open(os.path.join(target, "zrenderer.pessoal.conf"), encoding="utf-8") as file:
-        assert ("grf=client-pessoal/solto.grf,client-pessoal/meu.grf,client-pessoal/minimapas.grf,client/kro-0.grf\n"
+        assert ("grf=client-pessoal/solto.grf,client-pessoal/meu.grf,client/kro-0.grf\n"
                 in file.read())
 
 print("ok")

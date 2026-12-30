@@ -210,7 +210,11 @@ que existe em cada um e quando apareceu. O site do Mundo Ragnarok lê esse banco
    ```
    python scripts/novidades.py servidores.json --render
    ```
-3. Reinicie o zrenderer que usa a pasta gerada: `zrenderer-server --config=zrenderer.oficiais.conf`, iniciado dentro dela.
+3. Feche o zrenderer antes do passo 2 e abra de novo depois. No Windows, a pasta gerada já traz o programa: use o `ligar.bat`.
+
+A pasta de `saida` fica completa e leve: um arquivo igual entra uma vez só, mesmo com outro nome ou em outro servidor. Só vão os
+arquivos que o zrenderer usa (sprites, ícones, minimapas, tabelas e sons dos sprites). Mapas 3D, texturas do cenário e músicas
+ficam de fora.
 
 Em `textos` ficam os nomes em outros idiomas (`en`, `es`): o iteminfo e o mapinfo da mesma pasta, dentro da `System`. Sem
 `iteminfo`, vale o do próprio servidor.
@@ -253,7 +257,7 @@ seus arquivos, como no zrenderer antigo.
 1. No Windows, depois do `--render`, junte tudo em um arquivo. Os tokens não vão junto:
    ```
    python scripts/pacote-vps.py servidores.json
-   scp F:\zrenderer-oficiais\zrenderer-oficiais.tar usuario@IP_DO_SERVIDOR:~/
+   scp F:\zrenderer\zrenderer-oficiais.tar usuario@IP_DO_SERVIDOR:~/
    ```
 2. No Ubuntu:
    ```bash
