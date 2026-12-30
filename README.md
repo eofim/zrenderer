@@ -112,6 +112,7 @@ Todas as opções estão em [zrenderer.example.conf](zrenderer.example.conf).
 |------|---------|
 | `GET /item/icon/501` | Ícone do item |
 | `GET /item/collection/501` | Imagem de collection do item |
+| `GET /item/501/zip` | Zip do item: ícone, collection, sprite no chão e a entrada do iteminfo. **Precisa do token com `downloadSprites`** |
 | `GET /collection/NOME` | Collection pelo nome do arquivo, sem `.bmp` |
 | `GET /skill/icon/AB_JUDEX` | Ícone da habilidade (`aegisName` do `skills.json`) |
 | `GET /status/icon/job1.tga` | Ícone do status (`icon` do `statuses.json`) |
@@ -428,6 +429,7 @@ does (including files it loads and compiled files) and read once at startup. The
 |-------|---------|
 | `GET /item/icon/501` | Inventory icon of the item as PNG |
 | `GET /item/collection/501` | Collection image of the item as PNG |
+| `GET /item/501/zip` | Zip with the icon, collection image, drop sprite and Iteminfo entry of the item. Requires a token with the `downloadSprites` capability |
 | `GET /collection/name` | Collection image by file name (without `.bmp`) as PNG |
 | `GET /skill/icon/AB_JUDEX` | Skill icon by the name of the skill as PNG |
 | `GET /map/minimap/prontera` | Minimap by the name of the map as PNG |

@@ -18,6 +18,7 @@ struct ItemInfo
 {
     string[uint] resourceNames; // Used by icons and collections
     ViewItem[] viewItems;
+    string[uint] sources; // The entry of every item as Lua code, used by the item downloads
 }
 
 /// Empty if systemPath does not contain an Iteminfo
@@ -28,11 +29,12 @@ ItemInfo loadItemInfo(string systemPath, LogDg log)
     auto L = new LuaState;
     L.openLibs();
 
-    L["__zr_AddItem"] = delegate void(uint id, string unidentified, string identified) {
+    L["__zr_AddItem"] = delegate void(uint id, string unidentified, string identified, string source) {
         const name = identified.length > 0 ? identified : unidentified;
         if (name.length > 0)
         {
             info.resourceNames[id] = decodeResourceName(name);
+            info.sources[id] = source;
         }
     };
     auto addView = delegate void(uint id, uint view, string unidentified, string identified, string description,
@@ -64,20 +66,21 @@ local function toCode(value)
 end
 
 function AddItem(id, _, unidentifiedResource, _, identifiedResource, _, view)
-    __zr_AddItem(id, unidentifiedResource or "", identifiedResource or "")
+    -- The Iteminfo adds the items of the global tbl, but this is only a convention
+    local item = type(tbl) == "table" and type(tbl[id]) == "table" and tbl[id] or {}
+    local code = {}
+    for _, field in ipairs(fields) do
+        if item[field] ~= nil then
+            code[#code + 1] = "\t\t" .. field .. " = " .. toCode(item[field])
+        end
+    end
+    local source = #code > 0 and "\t[" .. id .. "] = {\n" .. table.concat(code, ",\n") .. "\n\t}," or ""
+    __zr_AddItem(id, unidentifiedResource or "", identifiedResource or "", source)
     view = tonumber(view) or 0
     if view > 0 then
-        -- The Iteminfo adds the items of the global tbl, but this is only a convention
-        local item = type(tbl) == "table" and type(tbl[id]) == "table" and tbl[id] or {}
-        local code = {}
-        for _, field in ipairs(fields) do
-            if item[field] ~= nil then
-                code[#code + 1] = "\t\t" .. field .. " = " .. toCode(item[field])
-            end
-        end
         local description = type(item.identifiedDescriptionName) == "table" and item.identifiedDescriptionName or {}
         __zr_AddView(id, view, unidentifiedResource or "", identifiedResource or "", table.concat(description, "\n"),
-            #code > 0 and "\t[" .. id .. "] = {\n" .. table.concat(code, ",\n") .. "\n\t}," or "")
+            source)
     end
     return true, "good"
 end
@@ -267,6 +270,8 @@ unittest
     auto info = loadItemInfo(system, &log);
     assert(info.viewItems == [ViewItem(1, 7, "first", "a\nsay \"b\"", "\t[1] = {\n" ~
             "\t\tidentifiedDescriptionName = {\n\t\t\t\"a\",\n\t\t\t\"say \\\"b\\\"\"\n\t\t},\n\t\tClassNum = 7\n\t},")]);
+    assert(info.sources.length == 4 && info.sources[1] == info.viewItems[0].source);
+    assert(info.sources[2] == ""); // This test names the resource "u" and "i", which are not fields of the client
     assert(info.resourceNames == [1u: "first", 2u: "u2", 3u: "빨간", 4u: "빨간"]);
     assert(warnings == 2);
 }

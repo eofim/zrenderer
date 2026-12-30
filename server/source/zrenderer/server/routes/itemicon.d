@@ -9,6 +9,9 @@ import zrenderer.server.routes : setErrorResponse;
 /// Nome do recurso por ID do item, carregado ao iniciar o servidor
 __gshared string[uint] itemResourceNames;
 
+/// Entrada do iteminfo por ID do item, carregada ao iniciar o servidor
+__gshared string[uint] itemSources;
+
 /// Mapas que usam o minimapa de outro mapa, carregado ao iniciar o servidor
 __gshared string[string] minimapAliases;
 

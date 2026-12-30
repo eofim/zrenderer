@@ -103,7 +103,7 @@ ExportEntry[uint][Kind.max + 1] loadEntries(string resourcePath, ViewItem[] item
             if (auto entry = id in result[kind])
             {
                 entry.items ~= item;
-                entry.files ~= itemFiles(resourcePath, item);
+                entry.files ~= itemFiles(resourcePath, item.resource);
             }
         }
     }
@@ -175,7 +175,7 @@ private bool kindOf(const ViewItem item, out Kind kind)
 }
 
 /// Ícone, collection e sprite no chão
-private string[] itemFiles(string resourcePath, const ViewItem item)
+private string[] itemFiles(string resourcePath, string resource)
 {
     import resource.vfs : resourceExists;
     import std.algorithm.iteration : filter;
@@ -183,7 +183,7 @@ private string[] itemFiles(string resourcePath, const ViewItem item)
     import std.path : buildPath;
     import std.uni : toLower;
 
-    const name = item.resource.toLower;
+    const name = resource.toLower;
     if (name.length == 0)
     {
         return [];
@@ -610,6 +610,57 @@ void writeZip(string path, string resourcePath, Kind kind, const ExportEntry ent
     zip.add("LEIA-ME.txt", packResource(instructions(kind, entry).replace("\n", "\r\n").representation));
     zip.finish();
 }
+
+/// Grava um zip com o ícone, a collection, o sprite no chão e a entrada do iteminfo de um item.
+/// Retorna false, sem gravar nada, se o client não tem nenhum dos arquivos.
+bool writeItemZip(string path, string resourcePath, uint id, string resource, string source)
+{
+    import resource.str : encodeName;
+    import resource.vfs : packResource, readPackedResource;
+    import std.array : replace;
+    import std.format : format;
+    import std.path : buildPath;
+    import std.string : representation;
+    import zipwriter : ZipWriter;
+
+    const files = itemFiles(resourcePath, resource);
+    if (files.length == 0)
+    {
+        return false;
+    }
+
+    auto zip = ZipWriter(path);
+    foreach (file; files)
+    {
+        const name = encodeName(file);
+        if (name.length > 0)
+        {
+            zip.add(westernName(name), readPackedResource(buildPath(resourcePath, file)));
+        }
+    }
+    if (source.length > 0)
+    {
+        zip.add("lub/iteminfo.txt", packResource((source ~ "\n").replace("\n", "\r\n").representation));
+    }
+    zip.add("LEIA-ME.txt", packResource(format(ItemUsage, id).replace("\n", "\r\n").representation));
+    zip.finish();
+    return true;
+}
+
+private enum ItemUsage = `ITEM %1$d
+
+1. ARQUIVOS
+Copie a pasta "data" deste zip para a pasta do seu client, ou coloque os arquivos dela na sua GRF,
+mantendo os mesmos caminhos. Nomes com letras estranhas, como "¾ÆÀÌÅÛ", estão certos: não renomeie.
+O zip traz o ícone, a collection e o sprite no chão. Se algum faltar, o client de origem também não tem.
+
+2. ITEMINFO
+Cole a entrada de lub/iteminfo.txt dentro da tabela tbl do iteminfo do seu client (pasta System).
+A entrada está na codificação do client de origem: converta se a do seu for outra. Confira se o ID %1$d ainda não é usado.
+
+3. EMULADOR
+O item precisa existir no item_db com o ID %1$d.
+`;
 
 /// Como um Windows que não é coreano mostra o nome (¸ó½ºÅÍ). É assim que o jogo procura na pasta "data"
 /// e que o GRF Editor grava os bytes certos.

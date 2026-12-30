@@ -97,6 +97,7 @@ int main(string[] args)
 
     auto items = loadItemInfo(config.systempath, (_, msg) => logWarn("%s", msg));
     itemResourceNames = items.resourceNames;
+    itemSources = items.sources;
 
     minimapAliases = loadMinimapAliases(config.resourcepath);
 
@@ -135,6 +136,7 @@ int main(string[] args)
     router.get("/download/:id", &handleDownloadRequest);
     router.get("/item/icon/:id", &handleItemIcon);
     router.get("/item/collection/:id", &handleItemCollection);
+    router.get("/item/:id/zip", &handleItemZip);
     router.get("/collection/:name", &handleCollectionIcon);
     router.get("/skill/icon/:name", &handleSkillIcon);
     router.get("/status/icon/:name", &handleStatusIcon);
@@ -160,6 +162,7 @@ int main(string[] args)
         router.corsOptionsRoute!("/download/:id", "GET");
         router.corsOptionsRoute!("/item/icon/:id", "GET");
         router.corsOptionsRoute!("/item/collection/:id", "GET");
+        router.corsOptionsRoute!("/item/:id/zip", "GET");
         router.corsOptionsRoute!("/collection/:name", "GET");
         router.corsOptionsRoute!("/skill/icon/:name", "GET");
         router.corsOptionsRoute!("/status/icon/:name", "GET");

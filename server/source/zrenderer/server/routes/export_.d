@@ -1,6 +1,6 @@
 module zrenderer.server.routes.export_;
 
-import spriteexport : ExportEntry, Kind, writeGrf, writeZip;
+import spriteexport : ExportEntry, Kind, writeGrf, writeItemZip, writeZip;
 import vibe.core.log : logError;
 import vibe.core.path : NativePath;
 import vibe.core.task : Task;
@@ -94,6 +94,49 @@ void handleExportZip(Kind kind)(HTTPServerRequest req, HTTPServerResponse res) @
         return;
     }
     sendDownload(req, res, path, kind.to!string ~ "_" ~ id.to!string ~ ".zip");
+}
+
+/// Serve um zip com os arquivos de um item. São poucos e pequenos, então não precisa de outra thread.
+void handleItemZip(HTTPServerRequest req, HTTPServerResponse res) @trusted
+{
+    import std.conv : to;
+    import std.exception : ifThrown;
+    import std.file : exists, remove;
+    import std.path : absolutePath, buildPath;
+    import std.uuid : randomUUID;
+    import zrenderer.server.routes.itemicon : itemResourceNames, itemSources;
+
+    if (!canDownload(req, res))
+    {
+        return;
+    }
+
+    const id = req.params.get("id", string.init).to!uint.ifThrown(0u);
+    const path = buildPath(defaultConfig.outdir, "export_" ~ randomUUID().toString() ~ ".zip").absolutePath;
+    scope (exit)
+    {
+        if (exists(path))
+        {
+            remove(path);
+        }
+    }
+
+    try
+    {
+        const resource = id in itemResourceNames;
+        if (resource is null || !writeItemZip(path, defaultConfig.resourcepath, id, *resource, itemSources.get(id, "")))
+        {
+            setErrorResponse(res, HTTPStatus.notFound, "Not found in the client");
+            return;
+        }
+    }
+    catch (Exception err)
+    {
+        logError("Error creating %s: %s", path, err.msg);
+        setErrorResponse(res, HTTPStatus.internalServerError, "Error creating the zip");
+        return;
+    }
+    sendDownload(req, res, path, "item_" ~ id.to!string ~ ".zip");
 }
 
 private bool canDownload(HTTPServerRequest req, HTTPServerResponse res)
