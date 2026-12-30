@@ -61,6 +61,7 @@ int main(string[] args)
         bool complete = exportTables(new ResourceManager(config.resourcepath), directory, log);
         complete = exportSystem(config.systempath, directory, log) && complete;
         complete = exportItems(config.systempath, directory, log) && complete;
+        exportAssets(config.resourcepath, config.systempath, config.mergeclients, directory, log);
 
         if (!complete)
         {
@@ -223,4 +224,51 @@ private bool exportItems(string systemPath, string directory, LogDg log)
     auto L = createExportState();
     runItemInfo(L, systemPath, log);
     return writeJson(L, "items", directory, log);
+}
+
+/// Everything that has files in the client: the names of the ids by kind, the items using them and the maps.
+/// scripts/novidades.py compares it between two versions of a client.
+private void exportAssets(string resourcePath, string systemPath, bool mergeClients, string directory, LogDg log)
+{
+    import iteminfo : loadItemInfo;
+    import resource.vfs : listGrfFiles;
+    import spriteexport : Kind, loadEntries;
+    import std.algorithm.searching : canFind, endsWith;
+    import std.conv : to;
+    import std.file : write;
+    import std.json : JSONOptions, JSONValue;
+    import std.path : buildPath;
+
+    JSONValue result;
+    foreach (kind, entries; loadEntries(resourcePath, loadItemInfo(systemPath, log).viewItems, log, mergeClients))
+    {
+        JSONValue[string] names;
+        foreach (id, entry; entries)
+        {
+            uint[] items;
+            foreach (item; entry.items)
+            {
+                items ~= item.id;
+            }
+            names[id.to!string] = JSONValue([
+                "name": JSONValue(entry.constant), "items": JSONValue(items), "file": JSONValue(entry.files[0])
+            ]);
+        }
+        const name = kind.to!Kind.to!string;
+        result[name] = names;
+        writefln("%-20s %d", name, names.length);
+    }
+
+    string[string] maps;
+    foreach (file; listGrfFiles(buildPath(resourcePath, "data")))
+    {
+        if (file.endsWith(".rsw") && !file.canFind('/'))
+        {
+            maps[file[0 .. $ - 4]] = "";
+        }
+    }
+    result["map"] = maps;
+    writefln("%-20s %d", "map", maps.length);
+
+    write(buildPath(directory, "assets.json"), result.toString(JSONOptions.doNotEscapeSlashes));
 }

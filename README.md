@@ -200,6 +200,72 @@ cd ~/zrenderer
 git pull && ./scripts/instalar-ubuntu.sh
 ```
 
+### Saber o que cada servidor ganhou
+O `scripts/novidades.py` lê o client de vários servidores, compara com a leitura anterior e grava em um banco SQLite o
+que existe em cada um e quando apareceu. O site do Mundo Ragnarok lê esse banco.
+
+1. Copie o `servidores.example.json` para `servidores.json` e ajuste as pastas. O nome e a descrição de cada item vêm do
+   primeiro servidor da lista que o tem.
+2. Troque os GRFs e a pasta `System` do servidor que atualizou e rode:
+   ```
+   python scripts/novidades.py servidores.json --render
+   ```
+3. Reinicie o zrenderer que usa a pasta gerada: `zrenderer-server --config=zrenderer.oficiais.conf`, iniciado dentro dela.
+
+Em `textos` ficam os nomes em outros idiomas (`en`, `es`): o iteminfo e o mapinfo da mesma pasta, dentro da `System`. Sem
+`iteminfo`, vale o do próprio servidor.
+
+`idade_dos_mapas` diz em que servidores o `mapnametable.txt` segue a ordem de lançamento e onde ficam os mais novos
+(`inicio` ou `fim`). O primeiro da lista tem prioridade. Com `desde`, vale só a parte da tabela a partir desse mapa.
+
+Se os nomes de um servidor saírem trocados, diga a `codificacao` dele: `cp932` (japonês), `cp950` (chinês tradicional), `gb18030` (chinês simplificado) ou
+`cp949` (coreano).
+
+O que existe em qualquer servidor entra no banco. Quando o ID só está na tabela de um e o sprite só no GRF de outro,
+o asset fica no servidor que tem o sprite.
+
+Se o mesmo ID tem outro sprite em outro servidor, cada um vira um asset, como `3297` e `3297@iro_atroce`. O zrenderer os
+desenha com as tabelas do `client/variantes.grf`, que precisa ser o último da lista `grf`. O script o refaz quando um client
+muda: depois disso, reinicie o servidor.
+
+Se nenhum client mudou, nada é lido. A primeira leitura de um servidor é o ponto de partida e não gera novidades. Se um
+tipo perder mais de 20% dos IDs, nada é gravado, porque o client deve estar incompleto. Use `visuais_pelo_iteminfo`
+quando as tabelas de IDs do GRF estiverem cifradas, como no kRO. Teste: `python scripts/novidades_test.py`.
+
+### Um zrenderer com duas chaves
+Com `"pessoal": "F:/Ragnarok 2026"` no `servidores.json`, o `--render` também prepara o seu client: os GRFs do `DATA.INI`,
+a pasta `System` e os arquivos soltos da pasta `data`, que vencem os GRFs. O client é apenas lido. O que for idêntico ao
+arquivo oficial não é copiado de novo.
+
+O `zrenderer.oficiais.conf` liga tudo junto, na porta `11012`. A chave escolhe os arquivos:
+
+| Chave em `accesstokens.conf` | O que ela vê |
+|------------------------------|--------------|
+| `Arquivos oficiais` | Só os servidores oficiais |
+| `Arquivos pessoais e oficiais` (`personalFiles`) | Os seus arquivos primeiro, e os oficiais no que faltar |
+| Sem chave (ícones e minimapas) | Só os oficiais. Para os seus, mande a chave também nessas rotas |
+
+Os arquivos pessoais ficam em um processo separado, com tabelas e imagens prontas próprias (`output-pessoal`). Nem a chave
+de administrador os recebe. Esse processo usa a porta `11011`, só na própria máquina: nela, os ícones sem chave saem com os
+seus arquivos, como no zrenderer antigo.
+
+### Levar para a VPS
+1. No Windows, depois do `--render`, junte tudo em um arquivo. Os tokens não vão junto:
+   ```
+   python scripts/pacote-vps.py servidores.json
+   scp F:\zrenderer-oficiais\zrenderer-oficiais.tar usuario@IP_DO_SERVIDOR:~/
+   ```
+2. No Ubuntu:
+   ```bash
+   sudo systemctl disable --now zrenderer   # só se o antigo estiver instalado: ele usa a mesma porta 11011
+   tar xf zrenderer-oficiais.tar && cd zrenderer-oficiais
+   ./scripts/instalar-ubuntu.sh zrenderer.oficiais.conf
+   ```
+3. As chaves ficam em `accesstokens.conf`, criado na primeira vez.
+
+O serviço se chama `zrenderer-oficiais`. Para atualizar, repita os passos: as chaves continuam as mesmas. Antes de ligar de
+novo, apague as imagens antigas com `rm -rf output-oficiais output-pessoal`.
+
 ### Problemas comuns
 
 | Problema | O que fazer |
@@ -225,7 +291,7 @@ git pull && ./scripts/instalar-ubuntu.sh
 | `resolver_data` | Nomes de classes e efeitos usados para achar os sprites. O servidor precisa dela |
 | `LuaD` | Biblioteca que lê os arquivos Lua |
 
-Testes: `python scripts/grf_slim_test.py`, `dub test --compiler=ldc2 :cli`, `:server` e `:dataexport`.
+Testes: `python scripts/grf_slim_test.py`, `python scripts/novidades_test.py`, `python scripts/pessoal_test.py`, `dub test --compiler=ldc2 :cli`, `:server` e `:dataexport`.
 
 ---
 

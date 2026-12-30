@@ -20,3 +20,5 @@ accesstokens.conf
 secrets/
 
 /client
+servidores.json
+__pycache__/

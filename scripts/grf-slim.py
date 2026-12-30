@@ -74,7 +74,11 @@ def sprite_sounds(sources):
                     continue
                 done.add(key)
                 file.seek(start)
-                for match in re.findall(rb"[^\0]+\.wav", zlib.decompress(read_exact(file, packed)), re.IGNORECASE):
+                try:
+                    act = zlib.decompress(read_exact(file, packed))
+                except zlib.error:
+                    continue  # Há clients oficiais com arquivos corrompidos
+                for match in re.findall(rb"[^\0]+\.wav", act, re.IGNORECASE):
                     sound = match.decode("cp949", "surrogateescape").replace("/", "\\").lower()
                     # Pode haver lixo antes do nome. Os nomes a mais não existem no client e não mudam nada.
                     sounds.update("data\\wav\\" + sound[i:] for i in range(len(sound)))
@@ -117,6 +121,42 @@ def slim(source, target, seen, sounds):
     return len(entries)
 
 
+def write_grf(path, files):
+    """files: pares de nome e conteúdo"""
+    table, count = [], 0
+    with open(path + ".part", "wb") as out:
+        out.write(bytes(46))
+        for name, content in files:
+            data = zlib.compress(content)
+            table.append(name.encode("cp949", "surrogateescape") + b"\0" +
+                         ENTRY[0x200].pack(len(data), len(data), len(content), 1, out.tell() - 46))
+            out.write(data)
+            count += 1
+        end = out.tell()
+        table = b"".join(table)
+        packed = zlib.compress(table)
+        out.write(struct.pack("<II", len(packed), len(table)) + packed)
+        out.seek(0)
+        out.write(HEADER.pack(b"Master of Magic", b"", end - 46, 0, count + 7, 0x200))
+    os.replace(path + ".part", path)
+
+
+def data_ini(client):
+    """Os GRFs do client, o de maior prioridade primeiro"""
+    with open(os.path.join(client, "DATA.INI"), encoding="latin-1") as file:
+        order = re.findall(r"^\s*(\d+)\s*=\s*(\S.*?)\s*$", file.read(), re.MULTILINE)
+    if not order:
+        sys.exit("Nenhum GRF em DATA.INI")
+    return [name for _, name in sorted(order, key=lambda entry: int(entry[0]))]
+
+
+def check_output(output, client):
+    # A saída pode ser um atalho para a pasta do jogo: gravar ali destruiria os GRFs originais.
+    output, client = (os.path.normcase(os.path.join(os.path.realpath(path), "")) for path in (output, client))
+    if output.startswith(client):
+        sys.exit(f"A saída ({output}) fica dentro do client. Escolha outra pasta.")
+
+
 def copy_system(source, target):
     """Só os scripts: o zrenderer não usa as fontes e imagens da pasta."""
     for folder, _, files in os.walk(source):
@@ -132,15 +172,8 @@ def main():
         sys.exit(__doc__)
     client = os.path.realpath(sys.argv[1])
     output = os.path.realpath(os.path.join(sys.argv[2] if len(sys.argv) == 3 else "zrenderer", "client"))
-    # "client" pode ser um atalho para a pasta do jogo: gravar ali destruiria os GRFs originais.
-    if os.path.normcase(os.path.join(output, "")).startswith(os.path.normcase(os.path.join(client, ""))):
-        sys.exit(f"A saída ({output}) fica dentro do client. Escolha outra pasta.")
-
-    with open(os.path.join(client, "DATA.INI"), encoding="latin-1") as file:
-        order = re.findall(r"^\s*(\d+)\s*=\s*(\S.*?)\s*$", file.read(), re.MULTILINE)
-    grfs = [name for _, name in sorted(order, key=lambda entry: int(entry[0]))]
-    if not grfs:
-        sys.exit("Nenhum GRF em DATA.INI")
+    check_output(output, client)
+    grfs = data_ini(client)
 
     os.makedirs(output, exist_ok=True)
     targets = [os.path.join(output, os.path.basename(name)) for name in grfs]

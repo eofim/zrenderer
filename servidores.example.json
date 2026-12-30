@@ -1,0 +1,56 @@
+{
+  "banco": "F:/zrenderer-oficiais/ragna.sqlite",
+  "saida": "F:/zrenderer-oficiais",
+  "servidores": [
+    {
+      "id": "latam",
+      "nome": "Latam",
+      "pasta": "E:/Oficiais/Ragnarok Online Latam",
+      "grf": [
+        "data.grf"
+      ],
+      "iteminfo": [
+        "iteminfo_new.lub"
+      ]
+    },
+    {
+      "id": "kro",
+      "nome": "kRO",
+      "pasta": "E:/Oficiais/Ragnarok Online kRO",
+      "grf": [
+        "Update-KRO.grf",
+        "data.grf"
+      ],
+      "iteminfo": [
+        "itemInfo_true.lub"
+      ],
+      "visuais_pelo_iteminfo": true
+    }
+  ],
+  "textos": [
+    {
+      "idioma": "en",
+      "servidor": "latam",
+      "iteminfo": [
+        "english/iteminfo_new.lub"
+      ]
+    },
+    {
+      "idioma": "es",
+      "servidor": "latam",
+      "iteminfo": [
+        "spanish/iteminfo_new.lub"
+      ]
+    }
+  ],
+  "idade_dos_mapas": [
+    {
+      "servidor": "latam",
+      "novos_no": "fim"
+    },
+    {
+      "servidor": "kro",
+      "novos_no": "inicio"
+    }
+  ]
+}

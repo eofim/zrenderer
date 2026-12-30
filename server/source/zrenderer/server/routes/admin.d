@@ -103,6 +103,7 @@ void newAccessToken(HTTPServerRequest req, HTTPServerResponse res) @trusted
             tokenfile.unlock();
 
         auto newToken = mergeStruct(accessTokens.generateAccessToken(), tokenData);
+        newToken.isValid = true;
 
         accessTokens.storeToken(newToken);
         tokenfile.write(accessTokens.serialize());

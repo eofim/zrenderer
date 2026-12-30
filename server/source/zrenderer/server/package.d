@@ -51,6 +51,15 @@ int main(string[] args)
         return 0;
     }
 
+    import zrenderer.server.personal : exitWithParent, reloadPersonalTokens, startPersonal;
+
+    if (config.personalonly)
+    {
+        exitWithParent();
+        // Sem token, os ícones e minimapas daqui saem com os arquivos pessoais
+        config.hosts = ["127.0.0.1"];
+    }
+
     defaultConfig = config;
 
     createOutputDirectory(config.outdir);
@@ -65,7 +74,7 @@ int main(string[] args)
         registerLogger(filelogger);
     }
 
-    if (!createOrLoadAccessTokens(config.tokenfile))
+    if (!createOrLoadAccessTokens(config.tokenfile, config.personalconfig.length > 0))
     {
         return 1;
     }
@@ -93,7 +102,8 @@ int main(string[] args)
 
     import spriteexport : Kind, loadEntries;
 
-    exportEntries = loadEntries(config.resourcepath, items.viewItems, (_, msg) => logWarn("%s", msg));
+    exportEntries = loadEntries(config.resourcepath, items.viewItems, (_, msg) => logWarn("%s", msg),
+            config.mergeclients);
 
     import zrenderer.server.downloads : DownloadManager, downloadManager;
 
@@ -104,6 +114,22 @@ int main(string[] args)
     if (defaultConfig.enableCORS)
     {
         router.any("*", &addCORSOriginHeader);
+    }
+    if (config.personalonly)
+    {
+        router.any("*", &reloadPersonalTokens);
+    }
+    else if (config.personalconfig.length > 0)
+    {
+        try
+        {
+            router.any("*", startPersonal(config));
+        }
+        catch (Exception err)
+        {
+            stderr.writeln(err.msg);
+            return 1;
+        }
     }
     router.post("/render", &handleRenderRequest);
     router.get("/download/:id", &handleDownloadRequest);
@@ -119,10 +145,13 @@ int main(string[] args)
         router.get("/" ~ kind ~ "/:id/zip", &handleExportZip!(__traits(getMember, Kind, kind)));
     }
     router.get("/token/info", &getAccessTokenInfo);
-    router.get("/admin/tokens", &getAccessTokens);
-    router.post("/admin/tokens", &newAccessToken);
-    router.post("/admin/tokens/:id", &modifyAccessToken);
-    router.delete_("/admin/tokens/:id", &revokeAccessToken);
+    if (!config.personalonly) // Lá só existe uma parte dos tokens, e gravar apagaria os outros
+    {
+        router.get("/admin/tokens", &getAccessTokens);
+        router.post("/admin/tokens", &newAccessToken);
+        router.post("/admin/tokens/:id", &modifyAccessToken);
+        router.delete_("/admin/tokens/:id", &revokeAccessToken);
+    }
     router.get("/admin/health", &getHealth);
 
     if (defaultConfig.enableCORS)
@@ -183,11 +212,14 @@ int main(string[] args)
     return 0;
 }
 
-bool createOrLoadAccessTokens(const scope string tokenfilename)
+bool createOrLoadAccessTokens(const scope string tokenfilename, bool withPersonal)
 {
-    import std.file : exists, FileException;
+    import std.file : exists, FileException, write;
+    import zrenderer.server.personal : addMissingTokens;
 
-    if (!exists(tokenfilename))
+    const newFile = !exists(tokenfilename);
+
+    if (newFile)
     {
         accessTokens = new AccessTokenDB;
 
@@ -219,6 +251,23 @@ bool createOrLoadAccessTokens(const scope string tokenfilename)
     else
     {
         accessTokens = parseAccessTokensFile(tokenfilename);
+        if (accessTokens.lastId < 0)
+        {
+            return true; // Precisa ser corrigido à mão: gravar por cima apagaria os tokens
+        }
+    }
+
+    if (withPersonal && addMissingTokens(accessTokens, newFile))
+    {
+        try
+        {
+            write(tokenfilename, accessTokens.serialize());
+        }
+        catch (FileException err)
+        {
+            stderr.writeln(err.message);
+            return false;
+        }
     }
 
     return true;

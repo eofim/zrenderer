@@ -31,14 +31,14 @@ class LuaResource : BaseResource
 
         LuaVersion[size_t] byRank;
 
-        // The later extension is preferred if a source has more than one
+        // On disk the .lua is an edited copy of the .lub. Inside of a GRF the game reads the .lub: FLRO has old .lua leftovers.
         foreach (extension; fileExtensions)
         {
             const filename = setExtension(this._filename, extension);
             foreach (rank; ranksOf(filename))
             {
                 auto buffer = readResource(filename, rank);
-                if (buffer.length > 0)
+                if (buffer.length > 0 && (rank == 0 || rank !in byRank))
                 {
                     byRank[rank] = LuaVersion(rank, filename, buffer);
                 }

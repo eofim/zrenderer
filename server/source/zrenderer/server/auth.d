@@ -28,6 +28,7 @@ struct Capabilities
     bool readAccessTokens;
     bool readHealth;
     bool downloadSprites;
+    bool personalFiles;
 }
 
 struct Properties
@@ -124,15 +125,14 @@ class AccessTokenDB
     {
         import std.algorithm : map, sort;
         import std.array : array, join;
-        import std.ascii : newline;
         import std.conv : to;
 
-        return lastId.to!string ~ newline ~
+        return lastId.to!string ~ '\n' ~
             tokenMap.byValue()
             .array
             .sort!((a, b) => a.id < b.id)
             .map!(token => serializeAccessToken(token))
-            .join(newline);
+            .join("\n"); // The file is written in text mode: Windows adds the \r
     }
 }
 

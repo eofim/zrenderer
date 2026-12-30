@@ -18,12 +18,14 @@ struct TableFile
 
   The constants (e.g. ACCESSORY_IDs) can have different values per source. That's why the files using them are
   executed with the constants of their own source. Only constants missing there are taken from the others.
+  A sprite name without files gives way to the name of another source that has them: clients also list what they don't have.
   Throws: ResourceException if a file that is not optional can't be loaded from any source
  */
 void loadMergedTables(ref LuaState L, ResourceManager resManager, LogDg log,
         const TableFile[] constantFiles, const TableFile[] dataFiles)
 {
     L.doString(MergeHelpers);
+    L["__zr_HasSprite"] = delegate bool(string table, string name) { return hasSprite(resManager, table, name); };
 
     foreach (file; constantFiles)
     {
@@ -35,6 +37,20 @@ void loadMergedTables(ref LuaState L, ResourceManager resManager, LogDg log,
     }
 
     L.doString("__zr_MergeFinish()");
+}
+
+private bool hasSprite(ResourceManager resManager, string table, string name)
+{
+    import resource.spr : SprResource;
+    import resource.str : decodeName;
+    import std.algorithm.searching : any;
+    import std.string : representation;
+    import std.uni : toLower;
+
+    const file = decodeName(name.representation).toLower;
+    const files = table == "AccNameTable" ? ["악세사리/남/남" ~ file, "악세사리/여/여" ~ file]
+        : ["npc/" ~ file, "몬스터/" ~ file];
+    return files.any!(path => resManager.exists!SprResource(path));
 }
 
 private void loadTableFile(ref LuaState L, ResourceManager resManager, LogDg log, const TableFile file, bool constants)
@@ -91,10 +107,15 @@ local merged = {}
 local constantsOf = {}
 local completed = {}
 
-local function fill(target, source)
+local spriteNames = { JobNameTable = true, AccNameTable = true }
+
+-- Raw access: the state constants of jRO and thRO raise an error for unknown keys
+local function fill(target, source, global)
     for key, value in pairs(source) do
-        if rawget(target, key) == nil then
-            target[key] = value
+        local current = rawget(target, key)
+        if current == nil or (spriteNames[global] and current ~= value and type(current) == "string" and
+                type(value) == "string" and not __zr_HasSprite(global, current) and __zr_HasSprite(global, value)) then
+            rawset(target, key, value)
         end
     end
 end
@@ -151,7 +172,7 @@ function __zr_MergeRun(code, name, source, isConstants)
             if lists[global] then
                 append(merged[global], value)
             else
-                fill(merged[global], value)
+                fill(merged[global], value, global)
             end
         elseif merged[global] == nil then
             if type(value) == "function" then
@@ -173,6 +194,7 @@ function __zr_MergeFinish()
     end
     __zr_MergeRun = nil
     __zr_MergeFinish = nil
+    __zr_HasSprite = nil
 end
 LUA";
 
@@ -200,9 +222,14 @@ unittest
     assert(run("NAMES = { [IDS.HAT_B] = 'b2', [77] = 'x2' }", 2, false) == "");
     assert(run("NAMES = { [IDS.MISSING] = 'y' }", 3, false).length > 0);
     assert(run("not lua", 4, false).length > 0);
+    // The sprite of 1 only exists with the name of the second source, 2 has none and 3 has both
+    L.doString("function __zr_HasSprite(_, name) return name:sub(1, 3) == 'has' end");
+    assert(run("AccNameTable = { 'a', 'a', 'has a' }", 5, false) == "");
+    assert(run("AccNameTable = { 'has b', 'b', 'has b' }", 6, false) == "");
     L.doString("__zr_MergeFinish()");
 
     L.doString(`
+        assert(AccNameTable[1] == "has b" and AccNameTable[2] == "a" and AccNameTable[3] == "has a")
         assert(NAMES[1] == "a0" and NAMES[2] == "b0") -- highest priority wins
         assert(NAMES[5] == "b1") -- id of its own source
         assert(NAMES[9] == "d1" and NAMES[77] == "x2")

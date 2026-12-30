@@ -215,8 +215,20 @@ struct Config
         @Desc("Path to the System folder of the client. Its Iteminfo is used to find the icon and collection image of an item id.")
         string systempath = "System";
 
+        @Desc("Set to true if every GRF is from a different client. The downloads of NPCs, monsters, hats and robes then " ~
+                "include the ids of all of them instead of only the ones of the first GRF.")
+        bool mergeclients = false;
+
         @Desc("Access tokens file. File in which access tokens will be stored in. If the file does not exist it will be generated.")
         string tokenfile = "accesstokens.conf";
+
+        @Desc("Config file with a second set of files (grf, systempath, outdir and port) that is only used for access " ~
+                "tokens with the capability 'personalFiles'. Requests go to the port of this server, which forwards them. " ~
+                "The other port only listens on 127.0.0.1.")
+        string personalconfig = "";
+
+        @Desc("Set by the server itself when it starts the one of 'personalconfig'.")
+        bool personalonly = false;
 
         @Desc("Setting this to true will add CORS headers to all responses as well as adding an additional OPTIONS route " ~
                 "that returns the CORS headers.")

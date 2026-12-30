@@ -85,8 +85,8 @@ void handleRenderRequest(HTTPServerRequest req, HTTPServerResponse res) @trusted
 
     try
     {
-        // Hat effects extend animations to a full effect loop which takes longer to render
-        const timeout = mergedConfig.hateffect.length > 0 ? 30.seconds : 5.seconds;
+        // Hat effects take longer, and so does the first request of a worker: it loads the tables of every client
+        const timeout = 30.seconds;
 
         receiveTimeout(timeout,
                 (immutable(string)[] filenames) {

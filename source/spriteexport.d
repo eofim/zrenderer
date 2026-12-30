@@ -40,24 +40,54 @@ private immutable string[][Kind.max + 1] TableFiles = [
 ];
 
 /// Lê o que o client tem de cada tipo e tem sprite. Vale só a tabela com maior prioridade, como no jogo.
-ExportEntry[uint][Kind.max + 1] loadEntries(string resourcePath, ViewItem[] items, LogDg log)
+/// Com mergeClients cada GRF é um client diferente: os IDs que faltam em um vêm dos seguintes.
+ExportEntry[uint][Kind.max + 1] loadEntries(string resourcePath, ViewItem[] items, LogDg log, bool mergeClients = false)
 {
     auto robes = listRobes(resourcePath);
     ExportEntry[uint][Kind.max + 1] result;
-    foreach (row; loadRows(resourcePath, log))
+    foreach (rows; loadRows(resourcePath, log, mergeClients))
     {
-        auto entry = ExportEntry(row.id, row.constant, null, row.lines);
-        foreach (name; row.names)
+        ExportEntry[uint][Kind.max + 1] client;
+        foreach (row; rows)
         {
-            entry.files ~= row.kind == Kind.robe ? robes.get(decode(name), null)
-                : spriteFiles(resourcePath, row.kind, decode(name));
-        }
+            if (row.id in result[row.kind])
+            {
+                continue;
+            }
 
-        // Um ID pode ter mais de um nome. A ordem das tabelas Lua muda, então vale o primeiro em ordem alfabética.
-        const existing = row.id in result[row.kind];
-        if (entry.files.length > 0 && (existing is null || entry.constant < existing.constant))
+            auto entry = ExportEntry(row.shownId, row.constant, null, row.lines);
+            foreach (name; row.names)
+            {
+                entry.files ~= row.kind == Kind.robe ? robes.get(decode(name), null)
+                    : spriteFiles(resourcePath, row.kind, decode(name));
+            }
+
+            // Um ID pode ter mais de um nome. A ordem das tabelas Lua muda, então vale o primeiro em ordem alfabética.
+            const existing = row.id in client[row.kind];
+            if (entry.files.length > 0 && (existing is null || entry.constant < existing.constant))
+            {
+                client[row.kind][row.id] = entry;
+            }
+        }
+        foreach (kind, entries; client)
         {
-            result[row.kind][row.id] = entry;
+            foreach (id, entry; entries)
+            {
+                result[kind][id] = entry;
+            }
+        }
+    }
+
+    // Versões de um ID que tem outro sprite em outro servidor: usam os mesmos itens
+    uint[][uint][Kind.max + 1] variants;
+    foreach (kind, entries; result)
+    {
+        foreach (id, entry; entries)
+        {
+            if (entry.id != id)
+            {
+                variants[kind][entry.id] ~= id;
+            }
         }
     }
 
@@ -68,10 +98,13 @@ ExportEntry[uint][Kind.max + 1] loadEntries(string resourcePath, ViewItem[] item
         {
             continue;
         }
-        if (auto entry = item.view in result[kind])
+        foreach (id; item.view ~ variants[kind].get(item.view, null))
         {
-            entry.items ~= item;
-            entry.files ~= itemFiles(resourcePath, item);
+            if (auto entry = id in result[kind])
+            {
+                entry.items ~= item;
+                entry.files ~= itemFiles(resourcePath, item);
+            }
         }
     }
     return result;
@@ -167,16 +200,52 @@ private struct Row
 {
     Kind kind;
     uint id;
+    uint shownId; // Diferente do id só nas versões do variantes.grf
     string constant;
     string[] names;
     TableLine[] lines;
 }
 
-private Row[] loadRows(string resourcePath, LogDg log)
+/// Uma lista por client: só a do primeiro, a não ser com mergeClients
+private Row[][] loadRows(string resourcePath, LogDg log, bool mergeClients)
+{
+    import resource.lua : LuaVersion;
+    import std.algorithm.sorting : sort;
+
+    auto resManager = new ResourceManager(resourcePath);
+    LuaVersion[string] first;
+    LuaVersion[string][size_t] byRank;
+    foreach (file; TableFiles[Kind.npc] ~ TableFiles[Kind.hat] ~ TableFiles[Kind.robe])
+    {
+        auto versions = resManager.get!LuaResource("datainfo/" ~ file).versions();
+        if (versions.length == 0)
+        {
+            log(LogLevel.warning, "Sprite downloads: " ~ file ~ " not found");
+            continue;
+        }
+        first[file] = versions[0];
+        foreach (ver; versions)
+        {
+            byRank[ver.rank][file] = ver;
+        }
+    }
+
+    if (!mergeClients)
+    {
+        return [runTables(first, log)];
+    }
+    Row[][] rows;
+    foreach (rank; byRank.keys.sort)
+    {
+        rows ~= runTables(byRank[rank], log);
+    }
+    return rows;
+}
+
+private Row[] runTables(LuaVersion)(LuaVersion[string] tables, LogDg log)
 {
     import luad.lfunction : LuaFunction;
 
-    auto resManager = new ResourceManager(resourcePath);
     auto L = new LuaState;
     // Sem isto o coletor de memória pode fechar o Lua antes do destrutor de run, que ainda o usa
     scope (exit) destroy(L);
@@ -192,9 +261,11 @@ private Row[] loadRows(string resourcePath, LogDg log)
 
     foreach (file; TableFiles[Kind.npc] ~ TableFiles[Kind.hat] ~ TableFiles[Kind.robe])
     {
-        auto versions = resManager.get!LuaResource("datainfo/" ~ file).versions();
-        const error = versions.length == 0 ? file ~ " not found"
-            : run.call!string(cast(string) versions[0].buffer, file);
+        if (file !in tables)
+        {
+            continue;
+        }
+        const error = run.call!string(cast(string) tables[file].buffer, file);
         if (error.length > 0)
         {
             log(LogLevel.warning, "Sprite downloads: " ~ error);
@@ -207,6 +278,7 @@ private Row[] readRows(LuaState L)
 {
     import resolver : isMonster, isNPC;
     import std.algorithm.searching : canFind;
+    import std.array : split;
     import std.conv : to;
 
     // Cada linha: grupo, id, constante, nome, segundo nome e depois arquivo, tabela e texto de cada TableLine
@@ -216,7 +288,11 @@ private Row[] readRows(LuaState L)
             for constant, id in pairs(ids or {}) do
                 local name = type(id) == "number" and (names or {})[id]
                 if name then
-                    __zr_rows[#__zr_rows + 1] = callback(constant, id, name)
+                    -- O variantes.grf, do novidades.py, dá um ID livre a cada versão e guarda aqui o ID e a constante do jogo
+                    local original = (VariantOf or {})[id] or { id, constant }
+                    local row = callback(original[2], original[1], name)
+                    row[2] = id .. "/" .. original[1]
+                    __zr_rows[#__zr_rows + 1] = row
                 end
             end
         end
@@ -275,7 +351,9 @@ private Row[] readRows(LuaState L)
     foreach (values; L.get!(string[][])("__zr_rows"))
     {
         Row row;
-        row.id = values[1].to!uint;
+        const ids = values[1].split("/");
+        row.id = ids[0].to!uint;
+        row.shownId = ids[1].to!uint;
         if (values[0] != "job")
         {
             row.kind = values[0].to!Kind;
@@ -642,6 +720,12 @@ unittest
     assert(wing.lines[$ - 1] == TableLine("spriterobename", "RobeTopLayer", "\tSPRITE_ROBE_IDs.ROBE_W,"));
     const v = rows.find!(row => row.constant == "ROBE_V")[0];
     assert(v.names == ["v"] && !v.lines.canFind!(line => line.table == "RobeTopLayer"));
+
+    L.doString(`VariantOf = { [900001] = { 1002, "JT_OTHER" } } jobtbl = { VARIANT_900001 = 900001 }
+        JobNameTable = { [900001] = "other" }`);
+    const variant = readRows(L).find!(row => row.id == 900_001)[0];
+    assert(variant.shownId == 1002 && variant.constant == "JT_OTHER" && variant.kind == Kind.monster);
+    assert(variant.lines[0].text == "\tJT_OTHER = 1002," && variant.lines[1].text == "\t[jobtbl.JT_OTHER] = \"other\",");
 
     foreach (kind; [Kind.npc, Kind.monster, Kind.hat, Kind.robe])
     {
