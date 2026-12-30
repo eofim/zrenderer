@@ -46,6 +46,9 @@ User=$(id -un)
 WorkingDirectory=$PWD
 ExecStart="$PWD/bin/zrenderer-server" --config=$config
 Restart=on-failure
+# O programa pode travar ao encerrar, e nada precisa ser gravado na saída
+KillSignal=SIGKILL
+SuccessExitStatus=SIGKILL
 
 [Install]
 WantedBy=multi-user.target

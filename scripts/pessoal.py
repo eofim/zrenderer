@@ -163,5 +163,5 @@ def build(slim, client, target, official):
     with open(os.path.join(target, CONFIG), "w", encoding="utf-8", newline="\n") as file:
         file.write("; Gerado pelo scripts/novidades.py. O zrenderer.oficiais.conf liga este junto\ngrf=" +
                    ",".join(grfs + list(official)) + f"\nresourcepath={FOLDER}\noutdir=output-pessoal\n"
-                   "enableUniqueFilenames=true\nreturnExistingFiles=true\n\n[server]\nhosts=127.0.0.1\nport=11011\n"
+                   "enableUniqueFilenames=true\nreturnExistingFiles=true\n\n[server]\nhosts=127.0.0.1\nport=11010\n"
                    f"systempath={FOLDER}/System\nmergeclients=true\n")

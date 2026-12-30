@@ -694,7 +694,7 @@ def render_client(servers, target, personal=None):
             file.write('@echo off\ncd /d "%~dp0"\nzrenderer-server.exe --config=zrenderer.oficiais.conf\npause\n')
     with open(os.path.join(target, "zrenderer.oficiais.conf"), "w", encoding="utf-8", newline="\n") as file:
         file.write("; Gerado pelo scripts/novidades.py\ngrf=" + ",".join(names) + "\noutdir=output-oficiais\n"
-                   "enableUniqueFilenames=true\nreturnExistingFiles=true\n\n[server]\nhosts=127.0.0.1\nport=11012\n"
+                   "enableUniqueFilenames=true\nreturnExistingFiles=true\n\n[server]\nhosts=127.0.0.1\nport=11011\n"
                    "tokenfile=accesstokens.conf\nsystempath=client/System\nmergeclients=true\n" +
                    ("personalconfig=zrenderer.pessoal.conf\n" if personal else ""))
     if personal:

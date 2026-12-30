@@ -241,7 +241,7 @@ Com `"pessoal": "F:/Ragnarok 2026"` no `servidores.json`, o `--render` também p
 a pasta `System` e os arquivos soltos da pasta `data`, que vencem os GRFs. O client é apenas lido. O que for idêntico ao
 arquivo oficial não é copiado de novo.
 
-O `zrenderer.oficiais.conf` liga tudo junto, na porta `11012`. A chave escolhe os arquivos:
+O `zrenderer.oficiais.conf` liga tudo junto, na porta `11011`. A chave escolhe os arquivos:
 
 | Chave em `accesstokens.conf` | O que ela vê |
 |------------------------------|--------------|
@@ -250,7 +250,7 @@ O `zrenderer.oficiais.conf` liga tudo junto, na porta `11012`. A chave escolhe o
 | Sem chave (ícones e minimapas) | Só os oficiais. Para os seus, mande a chave também nessas rotas |
 
 Os arquivos pessoais ficam em um processo separado, com tabelas e imagens prontas próprias (`output-pessoal`). Nem a chave
-de administrador os recebe. Esse processo usa a porta `11011`, só na própria máquina: nela, os ícones sem chave saem com os
+de administrador os recebe. Esse processo usa a porta `11010`, só na própria máquina: nela, os ícones sem chave saem com os
 seus arquivos, como no zrenderer antigo.
 
 ### Levar para a VPS
