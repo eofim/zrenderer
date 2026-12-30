@@ -5,6 +5,7 @@ import resource.palette : Palette;
 import draw : Color, RawImage;
 
 private enum MinSprSize = 2 + 6 + 1024;
+private enum PngVersion = 0x202; // The RGBA images are PNG files, right side up (Zero Global)
 
 class SprResource : BaseResource
 {
@@ -239,7 +240,12 @@ class SprResource : BaseResource
 
                 this._images[1][i] = img;
 
-                offset += size * 4;
+                size *= 4;
+                if (this._ver >= PngVersion)
+                {
+                    size = buffer.peekLE!uint(&offset);
+                }
+                offset += size;
             }
         }
     }
@@ -295,6 +301,14 @@ class SprResource : BaseResource
                 }
             }
         }
+        else if (this._ver >= PngVersion)
+        {
+            import std.exception : enforce;
+
+            const pngSize = this._buffer.peekLE!uint(&offset);
+            enforce!ResourceException(pngSize <= this._buffer.length - offset, "Spr file: '" ~ this.filename ~ "' is truncated.");
+            readPng(this._buffer[offset .. offset + pngSize], *img, this.filename);
+        }
         else if (sprtype == 1)
         {
             for (auto p = 0; p < img.pixels.length; ++p)
@@ -329,4 +343,39 @@ class SprResource : BaseResource
             this.loadImageData(i, 1, palette);
         }
     }
+}
+
+/// Fills the pixels of img, which has to have the size of the PNG
+private void readPng(const(ubyte)[] data, ref RawImage img, string filename)
+{
+    import libpng.png;
+    import std.exception : enforce;
+
+    png_image png;
+    png.version_ = PNG_IMAGE_VERSION;
+    scope (exit) png_image_free(&png);
+
+    enforce!ResourceException(png_image_begin_read_from_memory(&png, data.ptr, data.length) != 0 &&
+            png.width == img.width && png.height == img.height,
+            "Spr file: '" ~ filename ~ "' has an invalid PNG image.");
+    png.format = PNG_FORMAT_RGBA;
+    enforce!ResourceException(png_image_finish_read(&png, null, img.pixels.ptr, 0, null) != 0,
+            "Spr file: '" ~ filename ~ "' has an invalid PNG image.");
+}
+
+unittest
+{
+    import std.bitmanip : nativeToLittleEndian;
+
+    // 1x2: red on top of half transparent blue
+    const png = cast(const(ubyte)[]) x"89504e470d0a1a0a0000000d49484452000000010000000208060000009981b6270000001249444154789c63f8cfc0f09f8181e17f03001179037ebf6719fa0000000049454e44ae426082";
+    const size = nativeToLittleEndian(cast(ushort) 1)[] ~ nativeToLittleEndian(cast(ushort) 2)[] ~
+        nativeToLittleEndian(cast(uint) png.length)[] ~ png;
+    const header = cast(const(ubyte)[]) x"53 50 02 02 00 00 02 00";
+
+    auto spr = new SprResource("test", "");
+    spr.load(header ~ size ~ size ~ new ubyte[1024]);
+    spr.loadImageData(1, 1);
+    const pixels = spr.image(1, 1).pixels;
+    assert(cast(const(ubyte)[]) pixels == cast(const(ubyte)[]) x"FF 00 00 FF 00 00 FF 80");
 }
