@@ -759,6 +759,9 @@ def main():
             store_texts(db, [(lang, source, assets) for (lang, source), assets in zip(texts, found)])
         print("Textos:", ", ".join(f"{lang} {count}" for lang, count in
                                    db.execute("SELECT lang, count(*) FROM texts GROUP BY lang")) or "nenhum")
+    if changed or "--mapas" in sys.argv:
+        import entrada
+        entrada.update(db, config)
     if changed or "--render" in sys.argv:
         write_variants(db, config["saida"])
     db.execute("VACUUM")

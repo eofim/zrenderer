@@ -228,6 +228,10 @@ servidores com tudo que eles usam. Leva uns 10 minutos e dá de 3 a 4 GB. Com no
 `mapsgrf=mapas/mapas.grf` no `[server]` da configuração, `/map/SERVIDOR/MAPA/zip` entrega os arquivos de um mapa. O GRF dos mapas não entra
 na lista `grf`. Feche o zrenderer antes de refazer. Teste: `python scripts/mapas_test.py`.
 
+**Letreiro e música dos mapas.** `python scripts/entrada.py servidores.json` grava no banco do site o letreiro que o jogo mostra na
+entrada de cada mapa, o tamanho e a música, e põe os `.mp3` na pasta `bgm` da `saida`, para copiar para `midia/bgm` do site. Rode depois do
+`mapas.py`. O `novidades.py` já faz isso quando um client muda. Teste: `python scripts/entrada_test.py`.
+
 Em `textos` ficam os nomes em outros idiomas (`en`, `es`): o iteminfo e o mapinfo da mesma pasta, dentro da `System`. Sem
 `iteminfo`, vale o do próprio servidor.
 
@@ -307,7 +311,7 @@ novo, apague as imagens antigas com `rm -rf output-oficiais output-pessoal`.
 | `resolver_data` | Nomes de classes e efeitos usados para achar os sprites. O servidor precisa dela |
 | `LuaD` | Biblioteca que lê os arquivos Lua |
 
-Testes: `python scripts/grf_slim_test.py`, `python scripts/novidades_test.py`, `python scripts/pessoal_test.py`, `python scripts/patches_test.py`, `python scripts/mapas_test.py`, `dub test --compiler=ldc2 :cli`, `:server` e `:dataexport`.
+Testes: `python scripts/grf_slim_test.py`, `python scripts/novidades_test.py`, `python scripts/pessoal_test.py`, `python scripts/patches_test.py`, `python scripts/mapas_test.py`, `python scripts/entrada_test.py`, `dub test --compiler=ldc2 :cli`, `:server` e `:dataexport`.
 
 ---
 
