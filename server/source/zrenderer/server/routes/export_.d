@@ -139,6 +139,43 @@ void handleItemZip(HTTPServerRequest req, HTTPServerResponse res) @trusted
     sendDownload(req, res, path, "item_" ~ id.to!string ~ ".zip");
 }
 
+/// Serve um zip com o mapa 3D de um servidor: terreno, modelos, texturas, sons e efeitos
+void handleMapZip(HTTPServerRequest req, HTTPServerResponse res) @trusted
+{
+    import mapexport : mapListing, mapsGrf;
+    import std.file : exists, remove;
+    import std.path : absolutePath, buildPath;
+    import std.uuid : randomUUID;
+
+    if (!canDownload(req, res))
+    {
+        return;
+    }
+
+    const listing = mapListing(mapsGrf, req.params.get("server", string.init), req.params.get("map", string.init));
+    if (listing.length == 0)
+    {
+        setErrorResponse(res, HTTPStatus.notFound, "Not found in the client");
+        return;
+    }
+
+    const path = buildPath(defaultConfig.outdir, "export_" ~ randomUUID().toString() ~ ".zip").absolutePath;
+    scope (exit)
+    {
+        if (exists(path))
+        {
+            remove(path);
+        }
+    }
+
+    if (!writeInWorker(path, Kind.init, 0, listing))
+    {
+        setErrorResponse(res, HTTPStatus.internalServerError, "Error creating the zip");
+        return;
+    }
+    sendDownload(req, res, path, "map.zip");
+}
+
 private bool canDownload(HTTPServerRequest req, HTTPServerResponse res)
 {
     const accessToken = checkAuth(req, accessTokens);
@@ -158,18 +195,19 @@ private void sendDownload(HTTPServerRequest req, HTTPServerResponse res, string 
     sendFile(req, res, NativePath(path), settings);
 }
 
-/// Fora da thread principal, para as outras rotas continuarem respondendo. O id 0 gera o GRF.
-private bool writeInWorker(string path, Kind kind, uint id)
+/// Fora da thread principal, para as outras rotas continuarem respondendo. O id 0 gera o GRF, e listing o zip de um mapa.
+private bool writeInWorker(string path, Kind kind, uint id, string listing = "")
 {
     import vibe.core.concurrency : receiveOnly;
     import vibe.core.core : runWorkerTask;
 
-    runWorkerTask(&exportWorker, Task.getThis, path, kind, id);
+    runWorkerTask(&exportWorker, Task.getThis, path, kind, id, listing);
     return receiveOnly!bool();
 }
 
-private void exportWorker(Task caller, string path, Kind kind, uint id) nothrow
+private void exportWorker(Task caller, string path, Kind kind, uint id, string listing) nothrow
 {
+    import mapexport : mapsGrf, writeMapZip;
     import vibe.core.concurrency : send;
     import vibe.core.core : yield;
 
@@ -177,7 +215,11 @@ private void exportWorker(Task caller, string path, Kind kind, uint id) nothrow
     try
     {
         // Sem o yield, um servidor com um núcleo só não desenharia nada enquanto o arquivo é gerado
-        if (id == 0)
+        if (listing.length > 0)
+        {
+            writeMapZip(path, mapsGrf, listing, () => yield());
+        }
+        else if (id == 0)
         {
             writeGrf(path, defaultConfig.resourcepath, kind, exportEntries[kind], () => yield());
         }

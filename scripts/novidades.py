@@ -695,7 +695,7 @@ def render_client(servers, target, personal=None):
     with open(os.path.join(target, "zrenderer.oficiais.conf"), "w", encoding="utf-8", newline="\n") as file:
         file.write("; Gerado pelo scripts/novidades.py\ngrf=" + ",".join(names) + "\noutdir=output-oficiais\n"
                    "enableUniqueFilenames=true\nreturnExistingFiles=true\n\n[server]\nhosts=127.0.0.1\nport=11011\n"
-                   "tokenfile=accesstokens.conf\nsystempath=client/System\nmergeclients=true\n" +
+                   "tokenfile=accesstokens.conf\nsystempath=client/System\nmergeclients=true\nmapsgrf=mapas/mapas.grf\n" +
                    ("personalconfig=zrenderer.pessoal.conf\n" if personal else ""))
     if personal:
         sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -710,6 +710,10 @@ def main():
         sys.exit(__doc__)
     with open(arguments[0], encoding="utf-8") as file:
         config = json.load(file)
+    if any("patches" in server for server in config["servidores"]):
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import patches
+        patches.update_all(load_slim(), config)
     servers = config["servidores"]
     exporter = os.path.join(ROOT, "bin", "zrenderer-dataexport" + (".exe" if os.name == "nt" else ""))
 

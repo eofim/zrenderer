@@ -1,6 +1,7 @@
 {
   "banco": "F:/zrenderer-oficiais/ragna.sqlite",
   "saida": "F:/zrenderer-oficiais",
+  "ropatch": "C:/RoPatchDownloader/Lib",
   "servidores": [
     {
       "id": "latam",
@@ -15,6 +16,7 @@
     },
     {
       "id": "kro",
+      "patches": "kro",
       "nome": "kRO",
       "pasta": "E:/Oficiais/Ragnarok Online kRO",
       "grf": [

@@ -106,6 +106,21 @@ int main(string[] args)
     exportEntries = loadEntries(config.resourcepath, items.viewItems, (_, msg) => logWarn("%s", msg),
             config.mergeclients);
 
+    if (config.mapsgrf.length > 0)
+    {
+        import mapexport : mapsGrf;
+        import resource.grf : Grf;
+
+        try
+        {
+            mapsGrf = new Grf(config.mapsgrf);
+        }
+        catch (ResourceException err)
+        {
+            logWarn("3D maps are disabled: %s", err.msg); // O arquivo é grande e pode ser enviado depois
+        }
+    }
+
     import zrenderer.server.downloads : DownloadManager, downloadManager;
 
     downloadManager = new DownloadManager();
@@ -141,6 +156,7 @@ int main(string[] args)
     router.get("/skill/icon/:name", &handleSkillIcon);
     router.get("/status/icon/:name", &handleStatusIcon);
     router.get("/map/minimap/:name", &handleMinimap);
+    router.get("/map/:server/:map/zip", &handleMapZip);
     static foreach (kind; __traits(allMembers, Kind))
     {
         router.get("/" ~ kind ~ "/grf", &handleExportGrf!(__traits(getMember, Kind, kind)));
@@ -167,6 +183,7 @@ int main(string[] args)
         router.corsOptionsRoute!("/skill/icon/:name", "GET");
         router.corsOptionsRoute!("/status/icon/:name", "GET");
         router.corsOptionsRoute!("/map/minimap/:name", "GET");
+        router.corsOptionsRoute!("/map/:server/:map/zip", "GET");
         static foreach (kind; __traits(allMembers, Kind))
         {
             router.corsOptionsRoute!("/" ~ kind ~ "/grf", "GET");

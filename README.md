@@ -213,9 +213,20 @@ que existe em cada um e quando apareceu. O site do Mundo Ragnarok lê esse banco
    ```
 3. Feche o zrenderer antes do passo 2 e abra de novo depois. No Windows, a pasta gerada já traz o programa: use o `ligar.bat`.
 
+**kRO e jRO sem atualizar o client.** Com `"patches": "kro"` (ou `"jro"`) no servidor e `"ropatch"` apontando para a pasta
+`Lib` do RoPatchDownloader, o mesmo comando baixa os patches posteriores ao `Patch.inf`, abre os `.gsf` cifrados e os põe na
+frente do client, que continua intacto. Os arquivos que o patcher oficial deixou cifrados dentro do `data.grf` também são
+abertos. Tudo fica em `patches`, dentro da `saida`. Só funciona no Windows, e a VPS recebe os GRFs já abertos. Se a Gravity
+trocar a cifra, o script para sem gravar nada no banco: atualize as DLLs da pasta `Lib`. Teste: `python scripts/patches_test.py`.
+
 A pasta de `saida` fica completa e leve: um arquivo igual entra uma vez só, mesmo com outro nome ou em outro servidor. Só vão os
-arquivos que o zrenderer usa (sprites, ícones, minimapas, tabelas e sons dos sprites). Mapas 3D, texturas do cenário e músicas
-ficam de fora.
+arquivos que o zrenderer usa (sprites, ícones, minimapas, tabelas e sons dos sprites). Músicas ficam de fora, e os mapas 3D vão em um GRF separado.
+
+**Mapas 3D.** `python scripts/mapas.py servidores.json` junta em `mapas/mapas.grf`, dentro da `saida`, os mapas de todos os
+servidores com tudo que eles usam. Leva uns 10 minutos e dá de 3 a 4 GB. Com nomes no fim (`... servidores.json prontera`), gera só esses em
+`teste.grf`. Se o client guarda os mapas em um GRF antigo (0x10x), ponha o nome dele em `"mapas"`, no servidor. Com
+`mapsgrf=mapas/mapas.grf` no `[server]` da configuração, `/map/SERVIDOR/MAPA/zip` entrega os arquivos de um mapa. O GRF dos mapas não entra
+na lista `grf`. Feche o zrenderer antes de refazer. Teste: `python scripts/mapas_test.py`.
 
 Em `textos` ficam os nomes em outros idiomas (`en`, `es`): o iteminfo e o mapinfo da mesma pasta, dentro da `System`. Sem
 `iteminfo`, vale o do próprio servidor.
@@ -296,7 +307,7 @@ novo, apague as imagens antigas com `rm -rf output-oficiais output-pessoal`.
 | `resolver_data` | Nomes de classes e efeitos usados para achar os sprites. O servidor precisa dela |
 | `LuaD` | Biblioteca que lê os arquivos Lua |
 
-Testes: `python scripts/grf_slim_test.py`, `python scripts/novidades_test.py`, `python scripts/pessoal_test.py`, `dub test --compiler=ldc2 :cli`, `:server` e `:dataexport`.
+Testes: `python scripts/grf_slim_test.py`, `python scripts/novidades_test.py`, `python scripts/pessoal_test.py`, `python scripts/patches_test.py`, `python scripts/mapas_test.py`, `dub test --compiler=ldc2 :cli`, `:server` e `:dataexport`.
 
 ---
 

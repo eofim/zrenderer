@@ -219,6 +219,9 @@ struct Config
                 "include the ids of all of them instead of only the ones of the first GRF.")
         bool mergeclients = false;
 
+        @Desc("GRF with the 3D maps of every server, made by scripts/mapas.py. Empty or missing disables their downloads.")
+        string mapsgrf = "";
+
         @Desc("Access tokens file. File in which access tokens will be stored in. If the file does not exist it will be generated.")
         string tokenfile = "accesstokens.conf";
 
